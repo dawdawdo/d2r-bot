@@ -13,7 +13,15 @@ Key chance per kill at players 1/3/7: Countess 7.1/9.1/9.8 %, Summoner 8.6/11.6/
 Smoked's resists in Hell (save 12:13): gear gives 106 % each (+10 lightning charm), -100 for Hell, +30 for Anya's
 three scrolls (Prison of Ice done in all three) = about 36 % fire/cold/poison, 46 % lightning. Candidates in Shared
 tab 3: rare ring 37 fire/11/11/11, magic ring 14 all + 26 life. No gloves/boots with fire res anywhere in the stashes.
-Waiting for: Stephen to confirm D2R is closed on Singularity (Smoked + stash written there 12:13:34).
+12:45 (Stephen: D2R closed on Singularity; Blizzaga's Cold Rupture sunder charm breaks the Countess's immunity;
+swap Smoked's rings if I can): tools/char_check.py (one game, any D2R_CHARACTER). Smoked's sheet: fire 36, cold 71,
+light 75, poison 71. Swapped his magic 13-all ring (on-screen left slot = RightRing in the save) for the rare 37-fire
+ring from shared page 3 (0,8); tooltips checked before/after and the save confirms it (old ring now at page 3 (0,8)).
+config: Smoked main_weapon_set 2 (HotO + Spirit Rondache sit in the switch slots). Smoked's automap on GLaDOS: town
+shows walls he uncovered on Singularity, but nothing new gets drawn (Catacombs 2 arrival: automap up, no walls; Black
+Marsh the same). Key bindings (.key: Tab = automap for all) and Settings.json (per machine, not per character) aren't it.
+Cause still unknown; Stephen: Tab works for Smoked on Singularity. Decision: Blizzaga farms Countess AND Summoner now
+(her automap tools work); Smoked takes the Summoner/Baal once his automap works on GLaDOS.
 
 **2026-11-28 10:30: INCIDENT: the junk-charm drop step lost three of Stephen's items; removed, drops now checked.**
 Stephen found Blizzaga's Horadric Cube gone. From the backups and the stowaway's saved tooltip frames: every drop
