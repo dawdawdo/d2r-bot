@@ -6,6 +6,8 @@ game:
     win32: "C:\\Program Files (x86)\\Diablo II Resurrected\\D2R.exe"  # direct launch, no Battle.net
     # GLaDOS: Steam shortcut (the Battle.net launcher, saved login) -> Battle.net.exe --exec="launch OSI"
     # in the same Proton prefix (bot/io/linux.py launch_game). OSI = D2R's Battle.net product code.
+    # 2026-11-28: Proton 11.0 (stable) was tried for the automap that draws nothing new: same result, back to Experimental.
+    # The Steam shortcut's compat tool must match this (config.vdf CompatToolMapping 3949906016).
     linux: {steam_appid: 3949906016, proton: "Proton - Experimental", product: OSI}
   resolution: [1280, 720]                   # client area, windowed; verify in M1
   # Gamma applied to captured frames (1.0 = none). GLaDOS needs none once D2R's own Brightness is at max

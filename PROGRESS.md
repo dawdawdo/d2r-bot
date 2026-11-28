@@ -10,7 +10,12 @@ Ruled out: per-character key bindings, Settings.json (only change in the window 
 turning it back on didn't help), automap fade modes (F10), GPU memory (freed 220 MB by closing Battle.net: no change),
 second visits. Last live mapping that worked: WSK2/WSK3 learning 11-26 13:07-13:46. Proton Experimental updated
 2026-11-27 11:49 (experimental-11.0-20261123b; D2R uses it); Smoked's first blank game was 12:05 the same day. Stable
-"Proton 11.0" (11.0-2e) is installed. **Question for Stephen: OK to switch D2R's Steam compatibility tool to Proton 11.0?**
+"Proton 11.0" (11.0-2e) is installed.
+14:20 update: Proton 11.0 (stable, from 10-18) tried with Stephen's OK: Jail Level 1 still blank -> NOT Proton; reverted to
+Experimental (config.vdf mapping now explicit proton_experimental; backups/steam_config_*.vdf). Also ruled out: system
+packages (none since 11-13), Steam Linux Runtime (10-23), prefix files. Live mapping did work 11-26 ~12:25-13:46 (WSK2 got
+a brand-new automap record that session and its canvas is full of walls). Cause unknown. Workaround: maps recorded on
+Singularity sync and draw here (stored data is fine), e.g. one Countess run by Stephen with Blizzaga.
 Countess so far: Black Marsh -> Forgotten Tower learned (maps/blizzaga_hell/tower_auto, warp 0 = goal, ~40 s from the
 waypoint; area_forgotten_tower.png); the stairs to Tower Cellar 1 tooltip is "To The Tower Cellar Level 1" (~290 px)
 two hops SW + one SE of the arrival. tools/level_probe.py, tools/char_check.py --wp/--keys, find_tunnels --via legs take
