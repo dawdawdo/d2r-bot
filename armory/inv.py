@@ -28,7 +28,7 @@ def walk(it,loc):
     rw=RWT.get(tuple(socks)) if it.get('runeword_id') is not None else None
     if rw: rw=next((n for n in rw if ('weapon' in n)==(b['kind']=='weapon') ), rw[0]) if len(rw)>1 else rw[0]
     out.append(dict(loc=loc,code=c,base=b['name'],kind=b['kind'],type=b['type'],tier=b['tier'],quality=q,name=rw or nm,set=extra,
-        runeword=rw,eth='ETHEREAL' in it['flags'],socketed=socks,nsock=sum(1 for s in it['stats'] if False),qty=it.get('quantity'),
+        runeword=rw,eth='ETHEREAL' in it['flags'],socketed=socks,nsock=len(it.get('sockets') or []),qty=it.get('quantity'),
         ilvl=it['level'],defense=it.get('defense'),stats=stats(it['stats'])+stats(it.get('runeword_stats') or []),
         pos=it['position'],w=b.get('w',1),h=b.get('h',1),gfx=it.get('variable_gfx_id')))
 # every saves/<Name>.json except the shared stash (char.json is a legacy duplicate of Blizzaga)

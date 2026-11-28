@@ -24,7 +24,7 @@ def tables():
 
 
 def test_totals_count_sockets_by_slot_and_skip_weapon_swap(tables):
-    d = {"character": {"class": "Sorceress", "level": 91, "name": "X"},
+    d = {"character": {"class": "Sorceress", "level": 91, "name": "X", "weapon_switch": 1},  # set II up (her orb)
          "quests": {k: {"act5": {"prison_of_ice": "REWARD_GRANTED"}} for k in ("normal", "nightmare", "hell")},
          "stats": [{"id": 0, "value": 156}, {"id": 7, "value": 190 * 256}],
          "items": [_it("uap", "Head", [(80, 0, 50)], ["r24"]),                  # Shako + Ist (helm: +25 MF)
@@ -37,3 +37,11 @@ def test_totals_count_sockets_by_slot_and_skip_weapon_swap(tables):
     s = gear.summary(d, tables)
     res = {r[0]: r[1] for r in s["groups"][0]["rows"]}
     assert res["Cold"] == f"{35 + 30 - 100}%" and res["Fire"] == f"{10 + 30 - 100}%"
+
+
+def test_totals_count_set_one_when_the_save_has_it_up(tables):
+    """weapon_switch 0: RightHand / LeftHand (set I) count and RightArm / LeftArm don't (2026-11-28)."""
+    d = {"character": {"class": "Paladin", "level": 87, "name": "Y", "weapon_switch": 0},
+         "items": [_it("fla", "RightHand", [(105, 0, 40)]),
+                   _it("uit", "RightArm", [(105, 0, 99)])]}
+    assert gear.totals(d, tables)["fcr"] == 40

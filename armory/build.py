@@ -50,7 +50,16 @@ try:
   from bot.config import load_config
   from bot.gear import Tables, summary
   _ch = load_config()['game']['character']
-  D['gear'] = summary(json.load(open(f'saves/{_ch}.json')), Tables(Path('.'))) | {'char': _ch}
+  _tb = Tables(Path('.'))
+  D['gear'] = summary(json.load(open(f'saves/{_ch}.json')), _tb) | {'char': _ch}
+  # every played character's totals for the Stash tab's character view (2026-11-28)
+  D['cs'] = {}
+  for c in D.get('chars', []):
+    if c.get('lv', 0) > 1 and os.path.exists(f"saves/{c['n']}.json"):
+      try:
+        D['cs'][c['n']] = summary(json.load(open(f"saves/{c['n']}.json")), _tb)
+      except Exception as e:
+        print('stat totals skipped for', c['n'], e)
 except Exception as e:  # outside d2r-bot (the artifact pipeline) or a bad save: the page just shows no totals
   print('gear summary skipped:', e)
 D['built'] = int(time.time() * 1000)

@@ -2,7 +2,7 @@
 
 Totals what the character sheet would show for the stats that matter to the bot: resistances in Hell, absorbs,
 MF / GF, FCR / FHR / FRW / FBR with Sorceress breakpoints, damage reduction, skills, attributes, life and mana.
-Counted: equipped items except the weapon-swap pair (d2dump RightHand / LeftHand; Call to Arms sits there), their
+Counted: equipped items except the weapon pair that is not up (the save's weapon_switch), their
 runeword stats, socketed jewels, socketed runes and gems (bonuses from gems.txt by slot), and charms in the
 inventory. Not counted: set bonuses, skills and auras (Energy Shield, merc auras), shrines. Life and mana are
 approximate (per-vitality / per-energy gains by class). Reads only what the armory build already dumped.
@@ -91,11 +91,19 @@ class Tables:
         return "shield" if self.armor_type.get(code) in SHIELD_TYPES else "helm"
 
 
+def _swap_slots(d2s: dict) -> set[str]:
+    """The weapon pair that isn't up: d2dump RightHand / LeftHand are set I, RightArm / LeftArm set II; the save's
+    weapon_switch says which is active (1 = set II, Blizzaga's orb and Smoked's Heart of the Oak; 2026-11-28)."""
+    if int((d2s.get("character") or {}).get("weapon_switch") or 0) == 0:
+        return {"RightArm", "LeftArm"}
+    return SWAP
+
+
 def _worn(d2s: dict) -> list[dict]:
-    out = []
+    out, swap = [], _swap_slots(d2s)
     for it in d2s.get("items") or []:
         pos = it.get("position") or {}
-        if pos.get("mode") == "Equipped" and pos.get("body_location") not in SWAP:
+        if pos.get("mode") == "Equipped" and pos.get("body_location") not in swap:
             out.append(it)
         elif pos.get("mode") == "Stored" and pos.get("store_page") == "Inventory" and _code(it.get("code")) in CHARMS:
             out.append(it)

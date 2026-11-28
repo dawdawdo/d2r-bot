@@ -132,6 +132,9 @@ def icon(x):
 
 def cell(x):
   p = x['pos']
+  if p.get('mode') == 'InBelt':  # belt slot 0-15: column slot % 4, row slot // 4 (row 0 = the 1-4 hotkey row)
+    k = p.get('inv_x', 0)
+    return dict(gx=k % 4, gy=k // 4, gw=1, gh=1)
   if p.get('mode') != 'Stored' or p.get('store_page') not in GRID_PAGES or '(' in x['loc']:
     return {}
   return dict(gx=p.get('inv_x', 0), gy=p.get('inv_y', 0), gw=x.get('w', 1), gh=x.get('h', 1))
@@ -147,15 +150,43 @@ for x in o:
     continue
   items.append(dict(l=x['loc'], q=x['quality'], n=x['name'], b=x['base'], t=x['tier'], e=x['eth'], s=[sockname(s) for s in x['socketed']], k=x['kind'], ty=x['type'],
                     il=x['ilvl'], st=lines(x['stats']), rw=bool(x['runeword']), set=x.get('set', ''), eq=x['pos']['mode'] == 'Equipped',
+                    **({'so': x['nsock']} if x.get('nsock') else {}),
                     **({'sl': x['pos'].get('body_location')} if x['pos']['mode'] == 'Equipped' else {}), **cell(x),
                     **({'ic': icon(x)} if icon(x) else {})))
+
+# ---------- runeword bases on hand (2026-11-28, Stephen: highlight runewords he has both the base and the runes for) ----------
+# A base = a plain (normal / superior) item, not worn, no runeword, with exactly as many sockets as the runeword has
+# runes, all empty, whose item type (or a parent type in itemtypes.txt) is one of the runeword's itypes and none of
+# its etypes. {runeword name in rwdb: [item index]}.
+def _tsv(f): return list(csv.DictReader(open(f, encoding='latin-1'), delimiter='\t'))
+_par = {r['Code']: [r.get('Equiv1'), r.get('Equiv2')] for r in _tsv('txt105/itemtypes.txt') if r.get('Code')}
+def ancestors(t, seen=None):
+  seen = set() if seen is None else seen
+  if not t or t in seen: return seen
+  seen.add(t)
+  for q in _par.get(t, []): ancestors(q, seen)
+  return seen
+_etypes = {}
+for r in _tsv('xl/runes.txt'):
+  if r.get('complete') != '1': continue
+  rs = ' '.join(RUNES[int(r[f'Rune{k}'][1:]) - 1] for k in range(1, 7) if r.get(f'Rune{k}'))
+  _etypes.setdefault(rs, set()).update(r[f'etype{k}'] for k in (1, 2, 3) if r.get(f'etype{k}'))
+rwb = {}
+for ix, it in enumerate(items):
+  if it['rw'] or it['eq'] or it['q'] not in ('Normal', 'Superior') or not it.get('so') or it['s']: continue
+  anc = ancestors(it['ty'])
+  for n, w in (old.get('rwdb') or {}).items():
+    rs = w['runes'].split()
+    if len(rs) == it['so'] and anc & set(w['types']) and not anc & _etypes.get(w['runes'], set()):
+      rwb.setdefault(n, []).append(ix)
+old['rwb'] = rwb
 
 chars = []; snap = 0
 for f in sorted(glob.glob('saves/*.json')):
   b = os.path.basename(f)
   if b in ('stash.json', 'char.json'): continue
   ch = json.load(open(f)).get('character', {})
-  chars.append(dict(n=b[:-5], c=ch.get('class', ''), lv=ch.get('level', 0)))
+  chars.append(dict(n=b[:-5], c=ch.get('class', ''), lv=ch.get('level', 0), ws=int(ch.get('weapon_switch') or 0)))  # ws 1 = set II up
   snap = max(snap, ch.get('last_save_time') or 0)
 old.update(items=items, minor=minor, runes=runes, gems=gems, mats=mats, chars=chars, snap=snap * 1000)
 old['farm']['Stone of Jordan'] = ['+1 to all skills', 'Adds 1-12 lightning damage', '+20 to mana', 'Increase max mana 25%']
