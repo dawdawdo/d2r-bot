@@ -17,6 +17,9 @@ def test_targets_show_with_an_empty_missing_list():
     rings = _rule(flt, cf.RULE_TARGET_RINGS)
     assert rings["equipmentRarity"] == ["unique"] and rings["equipmentCategory"] == ["rings"]
     assert {"usk", "uap", "umc", "zhb"} <= set(t["equipmentItemCode"])
+    assert {"ulg", "lbt", "xlb", "xvb"} <= set(t["equipmentItemCode"])  # Smoked's fire-res gloves and boots (11-28)
+    sets = _rule(flt, cf.RULE_TARGET_SETS)
+    assert sets["equipmentRarity"] == ["set"] and sets["equipmentItemCode"] == ["xtb"]  # Aldur's Advance
     assert _rule(flt, "Show BiS uniques") is not None  # Stephen's own rules stay
 
 
@@ -29,4 +32,4 @@ def test_targets_come_before_nothing_and_regenerate_cleanly():
 
 
 def test_rule_names_fit_the_game():
-    assert len(cf.RULE_TARGETS) <= 32 and len(cf.RULE_TARGET_RINGS) <= 32
+    assert len(cf.RULE_TARGETS) <= 32 and len(cf.RULE_TARGET_RINGS) <= 32 and len(cf.RULE_TARGET_SETS) <= 32

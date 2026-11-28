@@ -72,6 +72,7 @@ RULE_RW_TARGETS = "Show Chronicle RW bases"  # bot/rw_targets.py: one queue step
 RULE_SOCKETED_RW_TARGETS = "Show socketed Chronicle RW bases"
 RULE_TARGETS = "Show target uniques"
 RULE_TARGET_RINGS = "Show target rings (SoJ)"
+RULE_TARGET_SETS = "Show target set items"
 # Uniques shown whether or not the Chronicle has them (Stephen 2026-11-25: "leave some uniques on the target loot list
 # even if they are already in my chronicle. For instance, SoJ, Andariel's visage"). By base code: a base shared by
 # several uniques shows them all. Unique rings (SoJ, Bul-Kathos, Raven Frost, Dwarf Star) have their own category rule
@@ -84,13 +85,22 @@ TARGET_UNIQUES = {
     "xtb": "War Traveler",
     "uhm": "Nightwing's Veil (Veil of Steel shares the base)",
     "uhb": "Shadow Dancer",
+    # Smoked's fire resistance (Stephen 2026-11-28: boots and gloves for him, found or not): all four are in the Chronicle
+    "ulg": "Laying of Hands (+50% fire res)",
+    "lbt": "Hotspur (+45% fire res, +15% max fire res)",
+    "xlb": "Infernostride (+30% fire res, +10% max fire res)",
+    "xvb": "Waterwalk (+45-65 life, +5% max fire res)",
+}
+# Set items shown whether or not the Chronicle has them, by base code (same idea as TARGET_UNIQUES).
+TARGET_SETS = {
+    "xtb": "Aldur's Advance (+40-50% fire res, +50 life, 40% FRW): a second one for Smoked (Blizzaga wears hers)",
 }
 # Removed on regenerating. Gems: "Show flawless and perfect gems" (his) plus "Show lower gems" (2026-11-07,
 # for cube recipes) are kept as they are; these old names showed the lower grades.
 OLD_NAMES = {"Show Chronicle missing set jewelry", "Show all other gems", "Show all Gems", "Show Pul and higher runes"}
 GENERATED = {RULE_UNIQUES, RULE_SETS, RULE_AMULETS, RULE_SET_CATEGORIES, RULE_JEWELS, RULE_RUNES, RULE_BASES,
              RULE_SOCKETED_BASES, RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES, RULE_TARGETS,
-             RULE_TARGET_RINGS, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS} | OLD_NAMES
+             RULE_TARGET_RINGS, RULE_TARGET_SETS, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS} | OLD_NAMES
 
 
 @dataclass
@@ -175,7 +185,7 @@ def build_filter(old: dict, unique_codes: set[str], set_codes: set[str], rw_code
     new = [_show(RULE_JEWELS, equipmentItemCode=["jew"], itemCode=["jew"]),  # Rainbow Facet, rainbow jewels
            _show(RULE_AMULETS, equipmentRarity=["unique"], equipmentCategory=["amule"]),  # Mara's, Highlord's, Atma's
            _show(RULE_TARGET_RINGS, equipmentRarity=["unique"], equipmentCategory=["rings"])]  # SoJ, BK, Raven Frost
-    new += _code_rule(RULE_TARGETS, "unique", set(TARGET_UNIQUES))
+    new += _code_rule(RULE_TARGETS, "unique", set(TARGET_UNIQUES)) + _code_rule(RULE_TARGET_SETS, "set", set(TARGET_SETS))
     if cats := sorted(CATEGORY_OF[c] for c in set_codes & set(CATEGORY_OF)):
         new.append(_show(RULE_SET_CATEGORIES, equipmentRarity=["set"], equipmentCategory=cats))
     new += _code_rule(RULE_UNIQUES, "unique", unique_codes) + _code_rule(RULE_SETS, "set", set_codes)
@@ -207,7 +217,7 @@ def up_to_date(flt: dict, unique_codes: set[str], set_codes: set[str], rw_codes=
     return all(_rule_codes(flt, n) == _rule_codes(want, n)
                for n in (RULE_UNIQUES, RULE_SETS, RULE_RUNES, RULE_BASES, RULE_SOCKETED_BASES,
                          RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES, RULE_TARGETS, RULE_TARGET_RINGS,
-                         RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS))
+                         RULE_TARGET_SETS, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS))
 
 
 def save_dir(cfg: dict) -> Path:
