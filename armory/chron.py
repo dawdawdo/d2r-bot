@@ -4,7 +4,10 @@ ver,h1,h2,h3=struct.unpack('<HHHH',D[m+4:m+12]); p=m+14
 R=[struct.unpack('<HII',D[p+10*i:p+10*i+10]) for i in range(h1+h2+h3)]
 S=R[:h1];U=R[h1:h1+h2];W=R[h1+h2:]
 xr=lambda f: list(csv.DictReader(open('xl/'+f,encoding='latin-1'),delimiter='\t'))
-el=lambda v: v['*ID'].isdigit() and v.get('disableChronicle')!='1' and v.get('spawnable')=='1'
+# quest items (Amulet of the Viper, Staff of Kings, Horadric Staff, Hellforge Hammer, Khalim's Flail / Will) sit in
+# uniqueitems.txt as spawnable but the game never records them (Stephen 2026-11-28: "I haven't found the Viper amulet?")
+QUEST={r['code'] for f in ('misc.txt','weapons.txt','armor.txt') for r in csv.DictReader(open('txt105/'+f,encoding='latin-1'),delimiter='\t') if r.get('code') and r.get('quest') not in (None,'','0')}
+el=lambda v: v['*ID'].isdigit() and v.get('disableChronicle')!='1' and v.get('spawnable')=='1' and (v.get('code') or v.get('item')) not in QUEST
 us=[v for v in xr('uniqueitems.txt') if el(v)]; ss=[v for v in xr('setitems.txt') if el(v)]
 rws=[v for v in xr('runes.txt') if v['complete']=='1']
 fs={r[2] for r in S if r[1]}; fu={r[2] for r in U if r[1]}
