@@ -85,15 +85,14 @@ TARGET_UNIQUES = {
     "xtb": "War Traveler",
     "uhm": "Nightwing's Veil (Veil of Steel shares the base)",
     "uhb": "Shadow Dancer",
-    # Smoked's fire resistance (Stephen 2026-11-28: boots and gloves for him, found or not): all four are in the Chronicle
-    "ulg": "Laying of Hands (+50% fire res)",
-    "lbt": "Hotspur (+45% fire res, +15% max fire res)",
-    "xlb": "Infernostride (+30% fire res, +10% max fire res)",
-    "xvb": "Waterwalk (+45-65 life, +5% max fire res)",
+    # Smoked's best in slot (Stephen 2026-11-28: "create a best in slot workup for him and we'll just target that"):
+    # stays shown after the Chronicle records it, until he wears one. Bul-Kathos' ring: the unique-ring rule; Aldur's:
+    # TARGET_SETS; War Traveler (alt boots) shares xtb above.
+    "pa9": "Herald of Zakarum (+2 Paladin, +2 Combat skills, +50 all res): Smoked's shield",
 }
 # Set items shown whether or not the Chronicle has them, by base code (same idea as TARGET_UNIQUES).
 TARGET_SETS = {
-    "xtb": "Aldur's Advance (+40-50% fire res, +50 life, 40% FRW): a second one for Smoked (Blizzaga wears hers)",
+    "xtb": "Aldur's Advance (+40-50% fire res, +50 life, 40% FRW): Smoked's boots (Blizzaga wears the only one)",
 }
 # Removed on regenerating. Gems: "Show flawless and perfect gems" (his) plus "Show lower gems" (2026-11-07,
 # for cube recipes) are kept as they are; these old names showed the lower grades.
