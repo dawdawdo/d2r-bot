@@ -7,7 +7,7 @@ prev = json.load(open('prev.json')) if os.path.exists('prev.json') else {}
 ch = json.load(open('chron.json')) if os.path.exists('chron.json') else None
 if ch:
   if ch.get('unk'): print('WARNING chronicle ids not decoded:', ch['unk'])
-  D['chron'] = {k: ch.get(k, []) for k in ('u', 's', 'rw', 'rwn', 'mu', 'ms', 'mug', 'msg', 'fug', 'fsg')}
+  D['chron'] = {k: ch.get(k, []) for k in ('u', 's', 'rw', 'rwn', 'mu', 'ms', 'mug', 'msg', 'fug', 'fsg', 'du', 'ds')}
 
 # ---- what changed: only recomputed when the saves actually changed ----
 if prev and prev.get('snap') and prev.get('snap') != D.get('snap'):
