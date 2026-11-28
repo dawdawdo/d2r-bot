@@ -155,8 +155,9 @@ def main() -> int:
     ap.add_argument("--frontier-wall", type=float, default=0.3, help="canvas average that counts as a wall")
     ap.add_argument("--buy", choices=["mana", "healing", "mixed"], help="fill empty belt columns at Ormus first "
                                                                        "(the tunnels' mixed: healing + mana for Energy Shield)")
-    ap.add_argument("--via", default="", help="learned levels to go down first, folder:here:goal;... "
-                                             "(Catacombs 3: cata2_auto:catacombs_2:catacombs_3)")
+    ap.add_argument("--via", default="", help="learned levels to go down first, folder:here:goal[:style];... "
+                                             "(Catacombs 3: cata2_auto:catacombs_2:catacombs_3; the Forgotten Tower "
+                                             "from Black Marsh: tower_auto:black_marsh:forgotten_tower:gray)")
     ap.add_argument("--look-dir", default="", help="save a half-size frame with the automap hidden at each new stop, "
                                                   "to spot stairs by eye (scratch/...)")
     ap.add_argument("--map-off", action="store_true", help="hide the automap while hovering for labels (Catacombs)")
@@ -229,8 +230,8 @@ def main() -> int:
                     from bot.tasks.andariel import down_a_level
 
                     for seg in args.via.split(";"):
-                        vf, vhere, vgoal = seg.split(":")
-                        down_a_level(bot, cfg, vf, vhere, vgoal, style=args.style)
+                        vf, vhere, vgoal, *vst = seg.split(":")  # optional 4th field: that level's automap style
+                        down_a_level(bot, cfg, vf, vhere, vgoal, style=vst[0] if vst else args.style)
                         print(f"game {n + 1}: down to {vgoal}", flush=True)
                     use_style(args.style)
                     bot.sleep(0.6)

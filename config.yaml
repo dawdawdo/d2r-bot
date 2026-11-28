@@ -207,6 +207,7 @@ ui:
   wp_tab_act1: [88, 90]
   wp_black_marsh: [190, 314]   # Act I tab, 5th entry (same pitch as the other tabs): next to Tamoe Highland (the Pit)
   wp_outer_cloister: [190, 362]  # Act I tab, 6th entry: Monastery Gate -> Tamoe Highland the other way
+  wp_jail_1: [190, 410]        # Act I tab, 7th entry (pitch 48; automap test 2026-11-28)
   wp_catacombs_2: [190, 506]   # Act I tab, 9th (last) entry: Catacombs Level 2 (Andariel); pitch 48 like wp_durance_2
   wp_tab_act5: [360, 90]       # act tabs 68 px apart (Act I 88 ... Act IV 292)
   wp_worldstone_2: [190, 506]  # Act V tab, 9th (last) entry: Worldstone Keep Level 2 (Baal), as wp_catacombs_2

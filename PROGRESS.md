@@ -3,6 +3,19 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
+**2026-11-28 14:10: AUTOMAP ON GLaDOS DRAWS NOTHING NEW (both characters); Countess learning blocked; bot on Andariel.**
+Stored automap data draws (Blizzaga's Catacombs 2: walls far away, nothing in the room she stands in); anything revealed
+live stays blank: Blizzaga in the Forgotten Tower (4 visits) and Jail Level 1 (3 visits), Smoked everywhere new.
+Ruled out: per-character key bindings, Settings.json (only change in the window was Camera Shake 1->0 at 11-26 15:22;
+turning it back on didn't help), automap fade modes (F10), GPU memory (freed 220 MB by closing Battle.net: no change),
+second visits. Last live mapping that worked: WSK2/WSK3 learning 11-26 13:07-13:46. Proton Experimental updated
+2026-11-27 11:49 (experimental-11.0-20261123b; D2R uses it); Smoked's first blank game was 12:05 the same day. Stable
+"Proton 11.0" (11.0-2e) is installed. **Question for Stephen: OK to switch D2R's Steam compatibility tool to Proton 11.0?**
+Countess so far: Black Marsh -> Forgotten Tower learned (maps/blizzaga_hell/tower_auto, warp 0 = goal, ~40 s from the
+waypoint; area_forgotten_tower.png); the stairs to Tower Cellar 1 tooltip is "To The Tower Cellar Level 1" (~290 px)
+two hops SW + one SE of the arrival. tools/level_probe.py, tools/char_check.py --wp/--keys, find_tunnels --via legs take
+their own style (folder:here:goal:style). Site: Chronicle tabs/full list, Plan focus, stash view (convergentblue 0da8dca).
+
 **2026-11-28 12:30: next = keys, then Baal. Countess goes to Smoked: she is cold immune in Hell.**
 Stephen's goals (memory goals-2026-11-28): (1) a torch per class: Assassin, Paladin, Sorc, Barb, Warlock, Amazon;
 (2) two more SoJ -> Anni; (3) Baal statue; (4) Chronicle; (5) a level-90 of each class. Gold and rejuvs are plentiful.

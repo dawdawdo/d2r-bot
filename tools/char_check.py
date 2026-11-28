@@ -48,6 +48,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rings", action="store_true", help="swap the magic ring for the rare ring on shared page 3")
     ap.add_argument("--marsh", action="store_true", help="waypoint to Black Marsh and frame the automap")
+    ap.add_argument("--keys", default="", help="at the waypoint, automap on: press these keys one by one, a frame after each (f10)")
     ap.add_argument("--wp", default="", help="instead of --marsh: this Act I waypoint point (e.g. wp_catacombs_2)")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -146,6 +147,10 @@ def main() -> int:
             shot("marsh_view")
             ensure_automap(bot)
             shot("marsh_automap")
+            for k, key in enumerate(a.keys.split(",") if a.keys else []):
+                bot.press(key)
+                bot.kill.sleep(0.8)
+                shot(f"key{k}_{key}")
             bot.press("tab")
             bot.kill.sleep(0.3)
         print(f"frames in {OUT}", flush=True)
