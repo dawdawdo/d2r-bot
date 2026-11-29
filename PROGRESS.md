@@ -3,6 +3,14 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
+**2026-11-29 13:50: synced maps DON'T help; new suspect = vkd3d-proton.cache.** After Stephen's Singularity run the
+Forgotten Tower room still drew blank here (stored data near the character gets blanked by the live reveal, as in Cata 2).
+"Diablo II Resurrected/vkd3d-proton.cache" (Proton's D3D12 shader cache, shared by every Proton version, in the game
+folder) was BORN 2026-11-27 11:49:31 = the Proton Experimental update, 16 min before the first blank game. Game files
+unchanged since 11-09, NVIDIA 580.178.04 since 08-09. Test (asked Stephen): rename it aside (reversible), relaunch,
+tools/char_check.py --wp wp_jail_1. Filter installed 13:39 (essences hidden). Bulwark still not in the Chronicle after
+his 13:26 save. Smoked started Nightmare by accident: his Hell maps reset (maps/smoked_hell/wsk2_auto now stale). Bot on andy.
+
 **2026-11-29 12:00: Stephen ran Blizzaga on Singularity (Countess cellars were already revealed on her map; Summoner =
 the SOUTHEAST arm of the Arcane Sanctuary). Blizzaga.ma3 synced (11:46). Next, once he closes D2R there: install the filter
 (new rule "Hide capped essences" = tes; Stephen 11-29), relaunch D2R here, learn Tower Cellar 1-5 + Countess and Arcane
