@@ -3,6 +3,16 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
+**2026-11-29 17:45: NVIDIA shader cache ruled out too; the game no longer SAVES map data here.** Stephen OK'd #1:
+shadercache/3949906016/nvidiav1 renamed aside, D2R relaunched (driver ran with no disk cache at all), Jail 1 still blank;
+restored. New clue: Blizzaga.ma3 (Hell map) on GLaDOS was rewritten by nearly every game until 2026-11-28 13:53
+(1,220,010 B), and never since, although every save writes .d2s/.ctl (blz-log: mount/unmount, no errors). Before that
+window, overnight sessions grew it ~8 KB. Last GLaDOS write sits between 11-28 13:53 and 23:20; the only system change
+known in it is the Proton 11.0 switch and back (~14:15-14:22). Drawing broke 11-27 12:05 (Proton Experimental update).
+Both line up with Proton runs on the same Wine prefix -> next best test is a fresh prefix (Battle.net reinstall + login,
+throwaway character) or learn routes on Singularity. Settings.json (not synced: .stignore) differs from 11-26 only in
+Camera Shake (already tested). Game folder: nothing changed since 11-09 except shmem. Bot on andy.
+
 **2026-11-29 16:05: vkd3d-proton.cache ruled out.** Stephen OK'd the test: cache + .write renamed aside, D2R relaunched
 (first launch slow, timed out on the title once), char_check --wp wp_jail_1: Jail 1 room still blank with the automap on.
 Original cache restored exactly (sizes/mtimes); the test's .write is in the scratchpad. D2R renders on the NVIDIA GPU
