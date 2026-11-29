@@ -3,6 +3,11 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
+**2026-11-28 23:15: loot filter targets for Smoked = best in slot + interim upgrades.** BiS: Herald of Zakarum (pa9),
+Aldur's Advance (set xtb), Bul-Kathos' (unique-ring rule), Paladin torch, +1 Combat GCs, CTA swap (needs Ohm). Interim
+(Stephen: "happy to take upgrades as they come"): Laying of Hands (only while Spirit: FCR 85 >= 75; Herald needs
+Magefist), Hotspur, Infernostride, Waterwalk. Site Plan "Smoked: best in slot" has a "Meanwhile" step (convergentblue cc353d1).
+
 **2026-11-28 14:10: AUTOMAP ON GLaDOS DRAWS NOTHING NEW (both characters); Countess learning blocked; bot on Andariel.**
 Stored automap data draws (Blizzaga's Catacombs 2: walls far away, nothing in the room she stands in); anything revealed
 live stays blank: Blizzaga in the Forgotten Tower (4 visits) and Jail Level 1 (3 visits), Smoked everywhere new.

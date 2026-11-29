@@ -18,6 +18,7 @@ def test_targets_show_with_an_empty_missing_list():
     assert rings["equipmentRarity"] == ["unique"] and rings["equipmentCategory"] == ["rings"]
     assert {"usk", "uap", "umc", "zhb"} <= set(t["equipmentItemCode"])
     assert "pa9" in t["equipmentItemCode"]  # Herald of Zakarum: Smoked's best-in-slot shield (11-28)
+    assert {"ulg", "lbt", "xlb", "xvb"} <= set(t["equipmentItemCode"])  # Smoked's interim fire-res gloves and boots
     sets = _rule(flt, cf.RULE_TARGET_SETS)
     assert sets["equipmentRarity"] == ["set"] and sets["equipmentItemCode"] == ["xtb"]  # Aldur's Advance
     assert _rule(flt, "Show BiS uniques") is not None  # Stephen's own rules stay

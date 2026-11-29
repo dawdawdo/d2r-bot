@@ -257,13 +257,17 @@
                 "unique"
             ],
             "equipmentItemCode": [
+                "lbt",
                 "pa9",
                 "uap",
                 "uhb",
                 "uhm",
+                "ulg",
                 "umc",
                 "usk",
+                "xlb",
                 "xtb",
+                "xvb",
                 "zhb"
             ]
         },

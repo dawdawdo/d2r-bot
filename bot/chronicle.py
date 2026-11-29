@@ -89,6 +89,12 @@ TARGET_UNIQUES = {
     # stays shown after the Chronicle records it, until he wears one. Bul-Kathos' ring: the unique-ring rule; Aldur's:
     # TARGET_SETS; War Traveler (alt boots) shares xtb above.
     "pa9": "Herald of Zakarum (+2 Paladin, +2 Combat skills, +50 all res): Smoked's shield",
+    # Smoked's upgrades as they come, on the way to the best in slot (Stephen 2026-11-28: "if there are better interim
+    # items, I would like to keep those"). All four are in the Chronicle; none is in the stash. His fire res is 60.
+    "ulg": "Laying of Hands (+50% fire res): over Magefist while Smoked has Spirit (FCR 85, still the 75 breakpoint)",
+    "lbt": "Hotspur (+45% fire res, +15% max fire res): over Goblin Toe until Aldur's",
+    "xlb": "Infernostride (+30% fire res, +10% max fire res): over Goblin Toe until Aldur's",
+    "xvb": "Waterwalk (+45-65 life, +5% max fire res, 20% FRW): over Goblin Toe until Aldur's",
 }
 # Set items shown whether or not the Chronicle has them, by base code (same idea as TARGET_UNIQUES).
 TARGET_SETS = {
