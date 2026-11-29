@@ -8,7 +8,11 @@
 Original cache restored exactly (sizes/mtimes); the test's .write is in the scratchpad. D2R renders on the NVIDIA GPU
 (nvidia-smi); Steam's nvidiav1/fozpipelines caches show nothing tied to 11-27. Baal: wave-2 Baal Subject Mummies
 (unraveler5) = ResMa(H) 100 (rechecked) -> Black Cleft (magic sunder, to 95 %) or the merc; Stephen agrees it's a
-prerequisite. Bot back on andy 16:03 (pid 1219469).
+prerequisite. Legacy-graphics test (G at the Jail 1 WP, automap on) impossible: "Only Available in Classic and
+Expansion games" (Blizzaga is in the new expansion mode). Conviction = fire/cold/light res only (skills.txt), no magic.
+Next automap options for Stephen: NVIDIA driver shader cache (Steam shadercache/3949906016/nvidiav1, survives both
+earlier tests, nothing ties it to 11-27), a fresh Wine prefix (Battle.net reinstall + login), or learn routes on
+Singularity. Bot back on andy 16:09 (pid 1220737).
 
 **2026-11-29 13:50: synced maps DON'T help; new suspect = vkd3d-proton.cache.** After Stephen's Singularity run the
 Forgotten Tower room still drew blank here (stored data near the character gets blanked by the live reveal, as in Cata 2).
