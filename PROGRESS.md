@@ -3,6 +3,13 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
+**2026-11-29 16:05: vkd3d-proton.cache ruled out.** Stephen OK'd the test: cache + .write renamed aside, D2R relaunched
+(first launch slow, timed out on the title once), char_check --wp wp_jail_1: Jail 1 room still blank with the automap on.
+Original cache restored exactly (sizes/mtimes); the test's .write is in the scratchpad. D2R renders on the NVIDIA GPU
+(nvidia-smi); Steam's nvidiav1/fozpipelines caches show nothing tied to 11-27. Baal: wave-2 Baal Subject Mummies
+(unraveler5) = ResMa(H) 100 (rechecked) -> Black Cleft (magic sunder, to 95 %) or the merc; Stephen agrees it's a
+prerequisite. Bot back on andy 16:03 (pid 1219469).
+
 **2026-11-29 13:50: synced maps DON'T help; new suspect = vkd3d-proton.cache.** After Stephen's Singularity run the
 Forgotten Tower room still drew blank here (stored data near the character gets blanked by the live reveal, as in Cata 2).
 "Diablo II Resurrected/vkd3d-proton.cache" (Proton's D3D12 shader cache, shared by every Proton version, in the game
