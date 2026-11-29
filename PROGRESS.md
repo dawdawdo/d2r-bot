@@ -3,6 +3,13 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
+**2026-11-29 12:00: Stephen ran Blizzaga on Singularity (Countess cellars were already revealed on her map; Summoner =
+the SOUTHEAST arm of the Arcane Sanctuary). Blizzaga.ma3 synced (11:46). Next, once he closes D2R there: install the filter
+(new rule "Hide capped essences" = tes; Stephen 11-29), relaunch D2R here, learn Tower Cellar 1-5 + Countess and Arcane
+Sanctuary SE -> Summoner from the stored map.** Bulwark made 11:41 but the stash's Chronicle didn't record it
+(runewords 39 = this morning's; 5 new uniques did record): recheck after his next save. Site Plan: "Make right now"
+(new / remake for the Chronicle: Edge needs Hel + TP scroll; convergentblue 69e75ff).
+
 **2026-11-28 23:15: loot filter targets for Smoked = best in slot + interim upgrades.** BiS: Herald of Zakarum (pa9),
 Aldur's Advance (set xtb), Bul-Kathos' (unique-ring rule), Paladin torch, +1 Combat GCs, CTA swap (needs Ohm). Interim
 (Stephen: "happy to take upgrades as they come"): Laying of Hands (only while Spirit: FCR 85 >= 75; Herald needs
