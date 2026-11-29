@@ -316,13 +316,10 @@
                 "7wc",
                 "7wh",
                 "7ws",
-                "8rx",
                 "8ws",
                 "9gs",
                 "9m9",
-                "9ma",
                 "9p9",
-                "9qs",
                 "9sc",
                 "9vo",
                 "9wn",
@@ -335,7 +332,6 @@
                 "bac",
                 "bad",
                 "bae",
-                "bsh",
                 "buc",
                 "ci3",
                 "clb",
@@ -526,6 +522,15 @@
             ],
             "equipmentItemCode": [
                 "hbw"
+            ]
+        },
+        {
+            "name": "Hide capped essences",
+            "enabled": true,
+            "ruleType": "hide",
+            "filterEtherealSocketed": false,
+            "itemCode": [
+                "tes"
             ]
         }
     ]

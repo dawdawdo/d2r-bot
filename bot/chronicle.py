@@ -73,6 +73,10 @@ RULE_SOCKETED_RW_TARGETS = "Show socketed Chronicle RW bases"
 RULE_TARGETS = "Show target uniques"
 RULE_TARGET_RINGS = "Show target rings (SoJ)"
 RULE_TARGET_SETS = "Show target set items"
+RULE_HIDE_CAPPED = "Hide capped essences"
+# Misc items hidden outright (no show rule matches them). Stephen 2026-11-29: "I am capped on essences of suffering (from
+# Andariel). that's fine, but there's no need to collect them anymore (maybe ever)". The other three essences stay.
+HIDE_CAPPED = {"tes": "Twisted Essence of Suffering (Andariel, Duriel)"}
 # Uniques shown whether or not the Chronicle has them (Stephen 2026-11-25: "leave some uniques on the target loot list
 # even if they are already in my chronicle. For instance, SoJ, Andariel's visage"). By base code: a base shared by
 # several uniques shows them all. Unique rings (SoJ, Bul-Kathos, Raven Frost, Dwarf Star) have their own category rule
@@ -105,7 +109,7 @@ TARGET_SETS = {
 OLD_NAMES = {"Show Chronicle missing set jewelry", "Show all other gems", "Show all Gems", "Show Pul and higher runes"}
 GENERATED = {RULE_UNIQUES, RULE_SETS, RULE_AMULETS, RULE_SET_CATEGORIES, RULE_JEWELS, RULE_RUNES, RULE_BASES,
              RULE_SOCKETED_BASES, RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES, RULE_TARGETS,
-             RULE_TARGET_RINGS, RULE_TARGET_SETS, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS} | OLD_NAMES
+             RULE_TARGET_RINGS, RULE_TARGET_SETS, RULE_HIDE_CAPPED, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS} | OLD_NAMES
 
 
 @dataclass
@@ -207,6 +211,9 @@ def build_filter(old: dict, unique_codes: set[str], set_codes: set[str], rw_code
     if rw_codes := set(rw_codes) - set(RUNEWORD_BASES):
         bases = dict(equipmentRarity=["normal"], equipmentItemCode=sorted(rw_codes))
         new += [_show(RULE_RW_TARGETS, **bases), {**_show(RULE_SOCKETED_RW_TARGETS, **bases), "filterEtherealSocketed": True}]
+    if HIDE_CAPPED:
+        new.append({"name": RULE_HIDE_CAPPED, "enabled": True, "ruleType": "hide", "filterEtherealSocketed": False,
+                    "itemCode": sorted(HIDE_CAPPED)})
     return {**old, "rules": rules + new}
 
 
@@ -222,7 +229,7 @@ def up_to_date(flt: dict, unique_codes: set[str], set_codes: set[str], rw_codes=
     return all(_rule_codes(flt, n) == _rule_codes(want, n)
                for n in (RULE_UNIQUES, RULE_SETS, RULE_RUNES, RULE_BASES, RULE_SOCKETED_BASES,
                          RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES, RULE_TARGETS, RULE_TARGET_RINGS,
-                         RULE_TARGET_SETS, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS))
+                         RULE_TARGET_SETS, RULE_HIDE_CAPPED, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS))
 
 
 def save_dir(cfg: dict) -> Path:
