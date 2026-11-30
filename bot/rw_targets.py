@@ -91,9 +91,17 @@ def load(work: Path = WORK) -> Tables:
     return Tables(rws, bases, parents)
 
 
+# Chronicle ids the offsets below get wrong. Bulwark (Runeword179) isn't 27368: id 27974 first appeared in the stash at
+# 2026-11-27 13:08, the minute Stephen's Chronicle shows "Bulwark, First Found 11/27/2026 13:08" (Stephen 11-30: "Bulwark
+# is in my chronicle"; the armory had it missing for 3 days). Keep armory/chron.py's copy in step.
+CHRONICLE_IDS = {27974: "Bulwark"}
+
+
 def chronicle_name(item_id: int, t: Tables) -> str | None:
     """Runeword name for a Chronicle runeword id (offsets from armory/chron.py, checked there against made items:
-    Call to Arms 20519, Spirit 20635; the Reign of the Warlock ones sit above 27000)."""
+    Call to Arms 20519, Spirit 20635; the Reign of the Warlock ones sit above 27000; exceptions in CHRONICLE_IDS)."""
+    if item_id in CHRONICLE_IDS:
+        return CHRONICLE_IDS[item_id]
     n = item_id - 27189 if item_id > 27000 else (item_id - 20506 if item_id - 20506 < 80 else item_id - 20505)
     return next((r["name"] for r in t.runewords if r["key"] == f"Runeword{n}"), None)
 

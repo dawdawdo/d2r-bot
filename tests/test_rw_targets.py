@@ -14,7 +14,7 @@ def t():
 def ids_for(t, names):
     """Chronicle ids for runeword names (inverse of rt.chronicle_name)."""
     out = set()
-    for i in list(range(20500, 20700)) + list(range(27190, 27240)):
+    for i in list(range(20500, 20700)) + list(range(27190, 27240)) + list(rt.CHRONICLE_IDS):
         if rt.chronicle_name(i, t) in names:
             out.add(i)
     return out
@@ -23,6 +23,8 @@ def ids_for(t, names):
 def test_chronicle_ids_name_known_runewords(t):
     assert rt.chronicle_name(20519, t) == "Call to Arms"
     assert rt.chronicle_name(20635, t) == "Spirit"
+    assert rt.chronicle_name(27974, t) == "Bulwark"  # not 27189 + 179 (Stephen's Chronicle, 2026-11-30)
+    assert rt.chronicle_name(27367, t) == "Cure"
 
 
 def test_fits_by_type_and_sockets(t):

@@ -26,7 +26,11 @@ def walk(o):
 for f in glob.glob('saves/*.json'): walk(json.load(open(f)))
 idn.setdefault(20519,['Call to Arms'])
 RN={v['Name']:v['*Rune Name'] for v in rws}
+# ids the offsets get wrong (same table as bot/rw_targets.CHRONICLE_IDS): Bulwark is 27974, not 27368 (first seen
+# in the stash 2026-11-27 13:08 = Stephen's Chronicle "First Found" for Bulwark)
+FIXED={27974:'Bulwark'}
 def rwname(i):
+  if i in FIXED: return FIXED[i]
   n=i-27189 if i>27000 else (i-20506 if i-20506<80 else i-20505)
   return RN.get(f'Runeword{n}')
 rwf=[];unk=[]
