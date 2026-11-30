@@ -3,7 +3,9 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
-**2026-11-29 20:10: REBOOT TEST PENDING - AFTER GLaDOS REBOOTS, DO THIS FIRST.** Stephen is rebooting GLaDOS (up since
+**2026-11-29 20:25: REBOOT DID NOT FIX THE GLaDOS AUTOMAP.** Rebooted 20:14; char_check --wp wp_jail_1 (Blizzaga, Hell, backup 20261129-202324): automap overlay on (Jail Level 1 / Hell text, WP marker), room walls still blank. Next (one change at a time): Battle.net Scan and Repair of the D2R install (needs Stephen's OK; D2R must be closed). Bot back on andy. Outdoor route learning still works here; dungeon relearning waits (or do it on Singularity).
+
+**2026-11-29 20:10 (done, see 20:25): reboot test.** Stephen is rebooting GLaDOS (up since
 11-13) to clear any stuck GPU/driver state. Bot stopped on purpose beforehand (desired.json run=false), so the autostarted
 supervisor stays idle. 1) `python tools/char_check.py --wp wp_jail_1` (Blizzaga, Hell, Jail 1 WP, automap on): do the
 room's walls draw near her? Frames in scratch/char_check/ (compare with today's 04_marsh_automap.png: only her marker).
