@@ -3,6 +3,14 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
+**2026-11-29 20:10: REBOOT TEST PENDING - AFTER GLaDOS REBOOTS, DO THIS FIRST.** Stephen is rebooting GLaDOS (up since
+11-13) to clear any stuck GPU/driver state. Bot stopped on purpose beforehand (desired.json run=false), so the autostarted
+supervisor stays idle. 1) `python tools/char_check.py --wp wp_jail_1` (Blizzaga, Hell, Jail 1 WP, automap on): do the
+room's walls draw near her? Frames in scratch/char_check/ (compare with today's 04_marsh_automap.png: only her marker).
+2) Draws -> reboot was the fix; record it and relearn plans can go ahead. Still blank -> next is Battle.net Scan and
+Repair (Stephen asked about it 20:05; the reply was "after the reboot test, one change at a time"). 3) Restart the bot:
+`python -m bot.supervisor --start andy`. Remote access after reboot: LightDM autologin + x11vnc autostart + sshd.
+
 **2026-11-29 19:55: CORRECTION - the fresh prefix does NOT fix it; the bug is DUNGEONS ONLY (any char, any difficulty,
 any prefix).** With Stephen's OK, Blizzaga's files (backup 20261129-191352) were copied into the test prefix (real saves
 untouched; Stephen logged in again, "keep me logged in" now on). Results, all in the fresh prefix: Hell Jail 1 with her
