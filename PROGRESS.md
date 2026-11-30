@@ -3,7 +3,21 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
-**2026-11-29 19:15: FRESH WINE PREFIX DRAWS THE LIVE AUTOMAP.** Test prefix /data/steam/fresh-prefix-test/compat (same
+**2026-11-29 19:55: CORRECTION - the fresh prefix does NOT fix it; the bug is DUNGEONS ONLY (any char, any difficulty,
+any prefix).** With Stephen's OK, Blizzaga's files (backup 20261129-191352) were copied into the test prefix (real saves
+untouched; Stephen logged in again, "keep me logged in" now on). Results, all in the fresh prefix: Hell Jail 1 with her
+old map = blank (only the WP outline draws, like the old prefix); Hell with a FRESH map (copy's .ma3 moved aside to
+/data/steam/fresh-prefix-test/aside, D2R relaunched) Jail 1 = blank, but Cold Plains = stone walls drew live at her
+feet; Normal (fresh map) Blood Moor = draws, Normal Jail 1 = blank. So the 19:15 "works" was outdoor-vs-indoor, not the
+prefix. Indoor automap walls never draw on GLaDOS since 11-27; waypoint/door outlines do. Ruled out now: Wine prefix,
+character/save files, map files/size, difficulty, Settings.json (default in the test prefix). Also: switching
+difficulty REGENERATES the map seed (.map rewritten, the other .ma files reset/deleted) - the copy's Hell layout is new;
+the real Blizzaga is untouched. No dpkg changes 11-25..28, no reboot since 11-13, no NVIDIA Xid since 11-24, no new
+Vulkan layers. The test copy died once (Cold Plains); harmless. Next ideas for Stephen: reboot GLaDOS (never rebooted
+since 11-13: GPU/driver/page-cache state), Battle.net Scan and Repair of the install. Outdoor route learning still works
+on GLaDOS. Bot back on andy 19:53. Frames: scratchpad freshpfx_*.jpg.
+
+**2026-11-29 19:15 (superseded above): FRESH WINE PREFIX DRAWS THE LIVE AUTOMAP.** Test prefix /data/steam/fresh-prefix-test/compat (same
 Proton Experimental 11.0-20261123b + SLR4 as the Steam shortcut; launcher scratchpad freshpfx.sh), Battle.net installed
 there, Stephen logged in, "Locate the game" -> the existing install (it rewrote .build.info/.product.db/Launcher.exe in
 the game folder, same version 3.4.95032). Throwaway offline Sorc "Maptest" (Normal, saves only in the test prefix: not
