@@ -58,6 +58,11 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
 
     hide_automap(bot)
     p = hover_find(bot, around, cellar_label(), radius=radius, step=step)
+    if p is None and radius < WIDE:
+        # Tower Cellar 2 2026-11-30: at the exit mark (her marker covers it then) the stairs label wasn't within 200 px
+        # (the next room east, ~500 px, looked like the stairs room): one wider pass before giving up
+        log.info("%s: no stairs label within %d px of %s; widening to %d", here, radius, around, WIDE)
+        p = hover_find(bot, around, cellar_label(), radius=WIDE, step=step)
     if p is None:
         bot.save_failure(f"countess_no_stairs_{here}")
         raise BotError(f"no Tower Cellar label near {around} in {here}")
@@ -91,6 +96,7 @@ TURNS = [0, 35, -35, 70, -70, 105, -105, 180]
 HOP_MAX = 400      # px per hop (no odometry to keep: nav.MAX_HOP is a tracking limit)
 NEAR_EXIT = 220    # world px: close enough to hover for the label
 UP_EXIT = 300      # world px: at arrival the way back up is under her
+WIDE = 420         # screen px: second, wider hover pass for the stairs label
 
 
 SAME_MARK = 500   # world px: a mark this close to where we expect one is that one
@@ -135,9 +141,11 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
     use_style("tunnel")
     up = np.zeros(2)  # the way back up: tracked like the target, never taken
     target = None
+    seen = False      # the target was read off the automap this hop (not just carried from the last one)
     k = 0
     for i in range(max_hops):
         frame, offs = exit_view(bot)
+        seen = False
         near_up = [o for o in offs if math.dist(o, up) < SAME_MARK]
         if near_up:
             up = min(near_up, key=lambda o: math.dist(o, up))
@@ -149,7 +157,10 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
                 if target is None:
                     log.info("%s: exit mark %d px away (%s)", here, math.hypot(*pick), pick.round().tolist())
                 target = pick
+                seen = True
         if target is not None and math.hypot(*target) < NEAR_EXIT:
+            log.info("%s: at the exit mark (%s, %s)", here, target.round().tolist(),
+                     "read off the automap" if seen else "carried: the mark isn't showing (under her marker?)")
             break
         aim = target if target is not None else seek_offset(frame)
         if aim is None:
