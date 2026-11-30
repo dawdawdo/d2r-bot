@@ -194,11 +194,29 @@ def inventory_baseline(cfg: dict, items: list) -> list | None:
     st = state.load()
     gap = time.time() - float(st.get("session_ended_at") or 0)
     base = st.get("inventory_baseline")
-    if base is None or gap > BASELINE_GAP_S:
+    # 2026-11-29 (Stephen: "I've moved a lot of things around"): a short gap alone isn't proof only the bot played.
+    # Carry the baseline only if the inventory is exactly as the last bot session left it in the save; any
+    # difference (he played, even for 5 minutes; a probe tool's game; an unreadable save) -> protect everything.
+    end = st.get("inventory_at_end")
+    touched = end is None or sorted(map(tuple, end)) != sorted(map(tuple, items))
+    if base is None or gap > BASELINE_GAP_S or touched:
         state.save({**st, "inventory_baseline": [list(i) for i in items]})
-        log.info("inventory baseline: this session's start (last session ended %.0f min ago)", gap / 60)
+        log.info("inventory baseline: this session's start (last session ended %.0f min ago%s)", gap / 60,
+                 ", inventory changed since" if touched and gap <= BASELINE_GAP_S else "")
         return None
     return [tuple(i) for i in base]
+
+
+def inventory_now(cfg: dict) -> list | None:
+    """Her inventory [[code, col, row], ...] from the live save (as the last save & exit wrote it); None if unreadable."""
+    from .charms import read_save
+    from .mf import inventory_items
+
+    try:
+        return [list(i) for i in inventory_items(read_save(cfg))]
+    except Exception as e:  # noqa: BLE001  never let this stop a session ending
+        log.warning("inventory at session end not read: %s", e)
+        return None
 
 
 def protect_own_items(cfg: dict, items: list) -> None:
@@ -618,7 +636,8 @@ def main() -> int:
     finally:
         import time as _time
 
-        state.save({**state.load(), "session_ended_at": _time.time()})  # for inventory_baseline
+        # for inventory_baseline: when, and her inventory as this session left it in the save
+        state.save({**state.load(), "session_ended_at": _time.time(), "inventory_at_end": inventory_now(cfg)})
         control.write_status(state="idle", tally=tally, started=t_start)
         control.clear()
         bot.release_all()

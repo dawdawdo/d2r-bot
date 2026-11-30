@@ -123,11 +123,12 @@ def test_bot_loot_since_stephen_last_played_is_not_protected(monkeypatch, tmp_pa
     from bot.vision.inventory import protected_cells
     base = [["skl", 4, 2], ["cm3", 5, 0], ["key", 4, 1]]
     saved = {}
+    items = [("skl", 4, 2), ("cm3", 5, 0), ("key", 4, 1), ("gzv", 0, 0), ("tes", 1, 0)]
     monkeypatch.setattr(state, "load", lambda: {"key_cell": [4, 1], "inventory_baseline": base,
-                                                "session_ended_at": time.time() - 60})
+                                                "session_ended_at": time.time() - 60,
+                                                "inventory_at_end": [list(i) for i in items]})
     monkeypatch.setattr(state, "save", lambda d: saved.update(d))
     cfg = {"inventory": {"protected": [[4, 0, 6, 4]]}}
-    items = [("skl", 4, 2), ("cm3", 5, 0), ("key", 4, 1), ("gzv", 0, 0), ("tes", 1, 0)]
     protect_own_items(cfg, items)
     cells = protected_cells(cfg["inventory"]["protected"])
     assert (0, 0) not in cells and (1, 0) not in cells  # the night's gem and essence: the stowaway's
@@ -140,6 +141,47 @@ def test_bot_loot_since_stephen_last_played_is_not_protected(monkeypatch, tmp_pa
     assert saved["inventory_baseline"] == [list(i) for i in items]
 
 
+def test_short_gap_but_inventory_changed_protects_everything(monkeypatch):
+    """2026-11-29: Stephen stops the bot, rearranges for 5 minutes, restarts. The gap is short, but the inventory isn't
+    what the last bot session left: his moved items must be protected, not handed to the stowaway as loot. Same when
+    the session-end inventory is unknown (unreadable save, older state file)."""
+    import time
+
+    from bot import state
+    from bot.run import protect_own_items
+    from bot.vision.inventory import protected_cells
+    base = [["box", 8, 2], ["cm3", 4, 0], ["key", 3, 2]]
+    left_by_bot = [["box", 8, 2], ["cm3", 4, 0], ["key", 3, 2], ["r15", 0, 0]]
+    items = [("box", 0, 0), ("cm3", 4, 0), ("key", 3, 2), ("r15", 2, 0)]  # cube moved to col 0; Hel moved too
+    for end in (left_by_bot, None):
+        saved = {}
+        monkeypatch.setattr(state, "load", lambda end=end: {"key_cell": [3, 2], "inventory_baseline": base,
+                                                            "session_ended_at": time.time() - 300,
+                                                            "inventory_at_end": end})
+        monkeypatch.setattr(state, "save", lambda d, saved=saved: saved.update(d))
+        cfg = {"inventory": {"protected": [[4, 0, 6, 4]]}}
+        protect_own_items(cfg, items)
+        cells = protected_cells(cfg["inventory"]["protected"])
+        assert {(0, 0), (1, 0), (0, 1), (1, 1)} <= cells  # the moved cube (2x2) is his
+        assert (2, 0) in cells
+        assert ["box", 0, 0] in cfg["inventory"]["own_items"]  # and check_own_items watches it
+        assert saved["inventory_baseline"] == [list(i) for i in items]
+
+
+def test_inventory_now_reads_the_live_save(monkeypatch):
+    from bot import charms, run
+
+    item = {"code": int.from_bytes(b"box ", "little"),
+            "position": {"mode": "Stored", "store_page": "Inventory", "inv_x": 8, "inv_y": 2}}
+    monkeypatch.setattr(charms, "read_save", lambda cfg: {"items": [item]})
+    assert run.inventory_now({}) == [["box", 8, 2]]
+
+    def broken(cfg):
+        raise OSError("no save")
+    monkeypatch.setattr(charms, "read_save", broken)
+    assert run.inventory_now({}) is None
+
+
 def test_protected_cells_with_nothing_of_his_are_freed(monkeypatch):
     """2026-11-27: col 0 rows 0-2 (kept for Gheed's since 11-23) and (4,3)/(5,3) among his charms were empty in the
     save; loot landed there (a grand charm, Hel, a sapphire) and the stowaway never saw it."""
@@ -150,11 +192,12 @@ def test_protected_cells_with_nothing_of_his_are_freed(monkeypatch):
     from bot.vision.inventory import protected_cells
     own = [["cm3", 4, 0], ["cm3", 5, 0], ["cm3", 6, 0], ["cm3", 7, 0], ["ibk", 8, 0], ["tbk", 9, 0], ["box", 8, 2],
            ["cm1", 6, 3], ["cm1", 7, 3], ["skl", 3, 3], ["key", 3, 2]]
+    items = [tuple(i) for i in own] + [("cm3", 0, 0), ("r15", 4, 3), ("gsb", 5, 3), ("r08", 0, 3)]
     monkeypatch.setattr(state, "load", lambda: {"key_cell": [3, 2], "inventory_baseline": own,
-                                                "session_ended_at": time.time() - 60})
+                                                "session_ended_at": time.time() - 60,
+                                                "inventory_at_end": [list(i) for i in items]})
     monkeypatch.setattr(state, "save", lambda d: None)
     cfg = {"inventory": {"protected": [[4, 0, 6, 4], [3, 3, 1, 1], [0, 0, 1, 3]]}}
-    items = [tuple(i) for i in own] + [("cm3", 0, 0), ("r15", 4, 3), ("gsb", 5, 3), ("r08", 0, 3)]
     protect_own_items(cfg, items)
     cells = protected_cells(cfg["inventory"]["protected"])
     assert not cells & {(0, 0), (0, 1), (0, 2), (4, 3), (5, 3), (0, 3), (3, 2)}
