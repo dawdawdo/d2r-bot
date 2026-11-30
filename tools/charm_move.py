@@ -61,10 +61,11 @@ def inv_center(c: float, r: float, w: int = 1, h: int = 1) -> tuple[int, int]:
 
 
 def stash_empty(frame: np.ndarray, c: int, r: int) -> bool:
-    """Same test as inventory.is_empty, on the stash grid."""
+    """Empty stash cells are flat lighter gray than the inventory's (2026-11-30 Act 1 personal tab: gray mean 37, std 4;
+    items mean >= 79, std >= 29)."""
     x, y = int(round(SX0 + P * c)), int(round(SY0 + P * r))
-    g = cv2.cvtColor(frame[y:y + SIZE, x:x + SIZE], cv2.COLOR_BGR2GRAY)[2:-2, 2:-2]
-    return float(g.mean()) < 20 and float(np.percentile(g, 98)) < 60
+    g = cv2.cvtColor(frame[y:y + SIZE, x:x + SIZE], cv2.COLOR_BGR2GRAY)[3:-3, 3:-3]
+    return float(g.mean()) < 55 and float(g.std()) < 12
 
 
 def occupied(frame: np.ndarray) -> tuple[set, set]:
