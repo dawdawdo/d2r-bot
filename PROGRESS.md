@@ -3,6 +3,8 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
+**2026-11-29 21:00: SCAN AND REPAIR DID NOT FIX IT EITHER.** Stephen OK'd it; bot stopped, D2R closed, Battle.net gear -> Scan and Repair (the confirm dialog opens as a separate native window that can sit hidden behind the main one: raise it with wmctrl -i -a). OP_REPAIR 20:55:01-20:56:55 'Repair complete', no game file changed (install was intact). char_check --wp wp_jail_1 (backup 20261129-205717): still blank. Ruled out now also: reboot, install integrity. Left: an older Proton (10 / GE; 11.0 stable already failed 11-28), NVIDIA driver; otherwise keep learning dungeon maps on Singularity (stored maps sync and draw here). Bot back on andy.
+
 **2026-11-29 20:25: REBOOT DID NOT FIX THE GLaDOS AUTOMAP.** Rebooted 20:14; char_check --wp wp_jail_1 (Blizzaga, Hell, backup 20261129-202324): automap overlay on (Jail Level 1 / Hell text, WP marker), room walls still blank. Next (one change at a time): Battle.net Scan and Repair of the D2R install (needs Stephen's OK; D2R must be closed). Bot back on andy. Outdoor route learning still works here; dungeon relearning waits (or do it on Singularity).
 
 **2026-11-29 20:10 (done, see 20:25): reboot test.** Stephen is rebooting GLaDOS (up since
