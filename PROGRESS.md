@@ -3,6 +3,18 @@
 **Current milestone:** Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
 
+**2026-11-29 19:15: FRESH WINE PREFIX DRAWS THE LIVE AUTOMAP.** Test prefix /data/steam/fresh-prefix-test/compat (same
+Proton Experimental 11.0-20261123b + SLR4 as the Steam shortcut; launcher scratchpad freshpfx.sh), Battle.net installed
+there, Stephen logged in, "Locate the game" -> the existing install (it rewrote .build.info/.product.db/Launcher.exe in
+the game folder, same version 3.4.95032). Throwaway offline Sorc "Maptest" (Normal, saves only in the test prefix: not
+synced). Rogue Encampment -> Blood Moor with Tab on: the riverbank beyond the camp's river drew live right at the
+character and grew as she walked (scratchpad freshpfx_bloodmoor.jpg); save & exit wrote Maptest.ma0 (7 KB) - the file
+type the old prefix stopped writing. Caveat: new character + Normal vs our Hell chars, so "old prefix" vs "our save
+files" isn't fully separated yet. Decisive next test (needs Stephen's OK, touches save copies): copy Blizzaga's files
+from a backup into the test prefix and check the Jail 1 WP there. If that draws -> rebuild the Steam shortcut's prefix
+(move compatdata/3949906016 aside, fresh Battle.net + login, restore Saved Games incl. .stfolder). Test prefix shut
+down (wineserver -k); bot restarted on andy 19:14 via the normal shortcut.
+
 **2026-11-29 17:45: NVIDIA shader cache ruled out too; the game no longer SAVES map data here.** Stephen OK'd #1:
 shadercache/3949906016/nvidiav1 renamed aside, D2R relaunched (driver ran with no disk cache at all), Jail 1 still blank;
 restored. New clue: Blizzaga.ma3 (Hell map) on GLaDOS was rewritten by nearly every game until 2026-11-28 13:53
