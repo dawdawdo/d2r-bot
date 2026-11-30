@@ -58,7 +58,7 @@ def test_big_rune_runewords_keep_no_step_open(t):
 
 def test_filter_rule_for_target_bases():
     old = {"rules": []}
-    new = cf.build_filter(old, set(), set(), {"7cr", "fla"})  # Flail is already a runeword base: not repeated
+    new = cf.build_filter(old, set(), set(), {"7cr", "utp"})  # Archon Plate is already a runeword base: not repeated
     rules = {r["name"]: r for r in new["rules"]}
     assert rules[cf.RULE_RW_TARGETS]["equipmentItemCode"] == ["7cr"]
     assert rules[cf.RULE_RW_TARGETS]["equipmentRarity"] == ["normal"]

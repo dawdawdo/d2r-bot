@@ -45,15 +45,12 @@ RUNEWORD_BASES = {
     # 2026-11-23 Stephen: "I don't need so many armors - probably only Archon Plate at this point". Mage Plate, Dusk
     # Shroud and the other elite body armors (added 11-19 for Enigma / CoH / Fortitude) are off.
     "utp": "Archon Plate",
-    # 2026-11-25 Stephen wants Monarchs back (off since 11-13, "enough Spirits"): Spirit rolls 25-35 % FCR, and a 35
-    # Spirit gets Blizzaga to the 105 breakpoint with Chains of Honor + Magefist in place of Vipermagi + Chance Guards.
-    "uit": "Monarch",
-    # 2026-11-25 Stephen: Flails for Call to Arms rerolls (Battle Orders rolls +1-6). 5 sockets max, low str/dex.
-    "fla": "Flail",
-    "9wc": "Grim Scythe",
-    "7wc": "Giant Thresher",
     "ci3": "Diadem",
 }
+# 2026-11-30 off (Stephen: "remove any bases ... that I don't need to search for anymore"; the Chronicle queue's
+# next base is the Hunter's Bow): Monarch (added back 11-25 for a 35 % FCR Spirit: Blizzaga has one now), Grim Scythe +
+# Giant Thresher (Insight: level-17 Meditation on Blizzaga's merc, a spare 14 for Smoked's), Flail (Call to Arms: a
+# 5-socket one is in the stash for Smoked's swap; Ohm comes from 4 Gul).
 # Normal quality shows for all of them. Stephen wants these for socketing, and the cube's recipe doesn't take
 # superiors. Diadems are the exception: they're for Charsi's imbue, which does.
 SUPERIOR_BASES = {"ci3"}

@@ -319,13 +319,10 @@
                 "8ws",
                 "9gs",
                 "9m9",
-                "9p9",
                 "9sc",
                 "9vo",
                 "9wn",
-                "9ws",
                 "9yw",
-                "am7",
                 "am9",
                 "amd",
                 "amf",
@@ -335,10 +332,8 @@
                 "buc",
                 "ci3",
                 "clb",
-                "dgr",
                 "dre",
                 "hax",
-                "lbw",
                 "lea",
                 "lgl",
                 "nef",
@@ -357,7 +352,6 @@
                 "uld",
                 "ulm",
                 "umg",
-                "uml",
                 "urn",
                 "utb",
                 "utc",
@@ -451,11 +445,7 @@
                 "normal"
             ],
             "equipmentItemCode": [
-                "7wc",
-                "9wc",
                 "ci3",
-                "fla",
-                "uit",
                 "utp"
             ]
         },
@@ -468,11 +458,7 @@
                 "normal"
             ],
             "equipmentItemCode": [
-                "7wc",
-                "9wc",
                 "ci3",
-                "fla",
-                "uit",
                 "utp"
             ]
         },
