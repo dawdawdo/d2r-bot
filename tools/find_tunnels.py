@@ -157,7 +157,8 @@ def main() -> int:
                                                                        "(the tunnels' mixed: healing + mana for Energy Shield)")
     ap.add_argument("--via", default="", help="learned levels to go down first, folder:here:goal[:style];... "
                                              "(Catacombs 3: cata2_auto:catacombs_2:catacombs_3; the Forgotten Tower "
-                                             "from Black Marsh: tower_auto:black_marsh:forgotten_tower:gray)")
+                                             "from Black Marsh: tower_auto:black_marsh:forgotten_tower:gray); a "
+                                             "call:module.function segment runs that function(bot) instead")
     ap.add_argument("--look-dir", default="", help="save a half-size frame with the automap hidden at each new stop, "
                                                   "to spot stairs by eye (scratch/...)")
     ap.add_argument("--map-off", action="store_true", help="hide the automap while hovering for labels (Catacombs)")
@@ -230,6 +231,14 @@ def main() -> int:
                     from bot.tasks.andariel import down_a_level
 
                     for seg in args.via.split(";"):
+                        if seg.startswith("call:"):  # a scripted leg: call:module.function(bot), e.g.
+                            # call:bot.countess.tower_to_cellar1 (the Forgotten Tower is one room, no stop graph)
+                            import importlib
+
+                            mod, fn = seg[5:].rsplit(".", 1)
+                            getattr(importlib.import_module(mod), fn)(bot)
+                            print(f"game {n + 1}: {fn} done", flush=True)
+                            continue
                         vf, vhere, vgoal, *vst = seg.split(":")  # optional 4th field: that level's automap style
                         down_a_level(bot, cfg, vf, vhere, vgoal, style=vst[0] if vst else args.style)
                         print(f"game {n + 1}: down to {vgoal}", flush=True)

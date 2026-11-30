@@ -1059,30 +1059,53 @@ def explore_game(bot, odo: AutomapOdometer, g: StopGraph, folder: Path, max_hops
     "hops", "done" (no frontier left). BotError (fix lost, safety) propagates."""
     walker = Walker(bot, odo, g, folder, save, pre_scan=pre_scan)
     skipped: list = []
+    # Exit marks show on the automap from thousands of px away (Tower Cellar 1, 2026-11-30: the Cellar 2 mark from the
+    # arrival stop, 2,940 px off). Straight teleports at one stop on walls; retrying them burned the whole game. After a
+    # failed approach, explore the frontier nearest the mark and retry only from a stop at least 300 px closer.
+    blocked: dict[int, float] = {}  # warp index -> her distance to it when the approach failed
     walker.arrive()
     while walker.hops < max_hops:
         todo = [w for w in g.warps if w.get("dest") is None]
+        toward_pt = None
         if todo:
             w = todo[0]
-            walker.travel(w["stop"])
-            if w.get("precise") and not walker.go(w["world"], tol=250, max_hops=20):
-                log.info("warp %s: couldn't get near it (at %s)", w["crop"], odo.pos.round().tolist())
-                if walker.hops >= max_hops:
-                    break
+            i = g.warps.index(w)
+            near = g.nearest(w["world"], within=1e9)
+            closest = math.dist(g.stops[near]["pos"], w["world"]) if near is not None else math.inf
+            if i in blocked and closest > blocked[i] - 300:
+                toward_pt = w["world"]  # no closer stop yet: explore toward it
+            else:
+                walker.travel(near if i in blocked and near is not None else w["stop"])
+                if w.get("precise") and not walker.go(w["world"], tol=250, max_hops=20):
+                    blocked[i] = min(math.dist(odo.pos, w["world"]), closest)
+                    log.info("warp %s: couldn't get near it (at %s, %d px off): exploring toward it", w["crop"],
+                             odo.pos.round().tolist(), blocked[i])
+                    if walker.hops >= max_hops:
+                        break
+                    continue
+                if take_warp(bot, odo, g, w, folder, here=here, goal=goal):
+                    save()
+                    return "warp"
                 continue
-            if take_warp(bot, odo, g, w, folder, here=here, goal=goal):
-                save()
-                return "warp"
-            continue
         targets = frontier(odo, g)
         if VOID["on"]:
             targets += [tuple(t) for t in void_targets(g)]
         if rescan:  # stops passed without a scan (struck, low life) are targets too
             targets += [s["pos"] for s in g.stops if scan_due(g, s["pos"])
                         and not any(math.dist(s["pos"], f) < 150 for f in g.failed + skipped)]
+        if not targets and not VOID["on"] and len(g.stops) <= 3:
+            # Indoors a character standing still reveals only her own tile (the waypoint): no walls on the canvas, so
+            # no frontier, and every learner quit at arrival. That read as "GLaDOS draws no dungeon walls" for 3
+            # days (11-27..29) until Stephen walked a few steps and the map drew (2026-11-30). Blind hops first.
+            targets = [tuple(t) for t in void_targets(g)]
         if not targets:
+            if toward_pt is not None:  # nothing left to explore toward it: one more straight try next round
+                blocked.clear()
+                continue
             return "done"
-        if toward is None:
+        if toward_pt is not None:
+            target = min(targets, key=lambda t: math.dist(t, toward_pt) + 0.5 * math.dist(t, odo.pos))
+        elif toward is None:
             target = min(targets, key=lambda t: math.dist(t, odo.pos))
         else:  # a hint ("northwest of the waypoint"): push out that way, nearest still matters
             u = np.asarray(toward, float) / max(math.hypot(*toward), 1e-6)
