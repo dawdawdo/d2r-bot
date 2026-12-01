@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import math
+import time
 
 import cv2
 import numpy as np
@@ -418,6 +419,19 @@ def _fight_base():
     return AndyFight
 
 
+LOOK_AFTER = 3     # empty sweeps in a row (~5 s each) -> look for her drop where she was
+LOOK_EVERY = 30.0  # s between such looks
+# 2026-12-01: 18 of 20 fights ran the whole 210 s clock. Her bar mostly didn't read as hers, so she died as a
+# "minion" under the Blizzards and the bot hopped between her spot and a stale threat point until the clock ran out,
+# then found her rune at her spot (8 of those 18). Looking sooner ends those fights ~2.5 min early.
+
+
+class DiedOutOfView(Exception):
+    def __init__(self, picked: list[str]):
+        super().__init__("the Countess died out of view")
+        self.picked = picked
+
+
 class CountessFight(_fight_base()):
     death_hops = 0      # no poison burst to wait out (her Fire Enchanted burst comes as she dies)
     death_wait = 1.5
@@ -427,6 +441,7 @@ class CountessFight(_fight_base()):
 
     def find(self):
         hit = super().find()
+        self.empty_streak = 0 if hit else getattr(self, "empty_streak", 0) + 1
         if hit and hit[2]:  # where she is, in the fight's own frame (offset = Blizzaga's drift from the start)
             (x, y), _, _ = hit
             self.her_world = self.offset + np.array([x - CENTER[0], y - CENTER[1]], float)
@@ -558,6 +573,18 @@ class CountessFight(_fight_base()):
         """Nothing new in view: the next hop along the survey path (turning when blocked); past its end, toward the
         last monster seen, else west."""
         her = getattr(self, "her_world", None)
+        if (her is not None and getattr(self, "empty_streak", 0) >= LOOK_AFTER
+                and time.time() - getattr(self, "looked_at", 0.0) >= LOOK_EVERY):
+            # nothing alive in view for a while: her drop where she was = she's dead (her Hell drop always has a rune)
+            self.looked_at = time.time()
+            self.say(f"nothing in view for {self.empty_streak} sweeps: looking for her drop at her spot")
+            self.back_to_her()
+            picked = self.loot()
+            self.picked_early = getattr(self, "picked_early", []) + picked
+            if "rune" in picked:
+                raise DiedOutOfView(self.picked_early)
+            self.empty_streak = 0
+            return
         if her is not None:  # seen her: back to where she was, not on along the path (20:32: lost her that way)
             v = her - self.offset
             n = float(np.hypot(*v))
@@ -601,7 +628,12 @@ def fight(bot, limit: float = 120) -> dict:
         bot.kill.sleep(0.3)
     f = CountessFight(bot)
     f.path = [] if f.to_spot() else list(SEARCH)  # no learned spot yet: the survey path (toward_throne) finds her
-    dead = f.kill(limit=limit)
+    try:
+        dead = f.kill(limit=limit)
+    except DiedOutOfView as e:
+        log.info("the Countess died out of view: a rune at her spot after %d empty sweeps (%s)", LOOK_AFTER, e.picked)
+        return {"countess": 1, "picked": e.picked}
+    early = getattr(f, "picked_early", [])
     log.info("the Countess %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
     if not dead:
         bot.save_failure("countess_not_killed")
@@ -609,12 +641,12 @@ def fight(bot, limit: float = 120) -> dict:
             # seen but not seen dying: the Blizzards and the merc often finish her out of view (Stephen 2026-11-30
             # 21:11: "she killed the countess, but never pressed alt"; last read 0.77, no loot step at all)
             f.back_to_her()
-            picked = f.loot()
+            picked = early + f.loot()
             if "rune" in picked:
                 # her Hell drop always has a rune (TC "Countess (H)"): one at her last spot = she died out of view
                 # (Stephen watched 21:11's "miss": "she did kill the countess")
                 log.info("the Countess died out of view: a rune where she was last seen")
                 return {"countess": 1, "picked": picked}
             return {"countess": 0, "picked": picked}
-        return {"countess": 0, "picked": []}
-    return {"countess": 1, "picked": f.loot()}
+        return {"countess": 0, "picked": early}
+    return {"countess": 1, "picked": early + f.loot()}
