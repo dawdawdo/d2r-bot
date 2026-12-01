@@ -90,7 +90,8 @@ def game_running(exe: str = "D2R.exe") -> bool:
 
 
 def close_game(exe: str = "D2R.exe", timeout: float = 30.0) -> bool:
-    """Close the game (not Battle.net), politely first, then by force. True if it's gone (or wasn't running).
+    """Close the game, politely first, then by force, and on Linux the Battle.net launcher with it (close_launcher).
+    True if the game is gone (or wasn't running).
     The supervisor calls it after a session ends normally: after ~12 h D2R had grown to 3 GB of RAM and filled the
     2 GB GPU, and play slowed down (2026-11-11). The next session relaunches it (launch_game)."""
     import subprocess
@@ -105,6 +106,7 @@ def close_game(exe: str = "D2R.exe", timeout: float = 30.0) -> bool:
         return not game_running(exe)
 
     if not game_running(exe):
+        close_launcher()
         return True
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/IM", exe], capture_output=True)
@@ -113,7 +115,14 @@ def close_game(exe: str = "D2R.exe", timeout: float = 30.0) -> bool:
         subprocess.run(["taskkill", "/F", "/IM", exe], capture_output=True)
         return wait_gone(10)
     # Linux/Proton: the window's close button is ignored (2026-11-11), SIGTERM to the wine process works
-    pattern = "[" + exe[0] + "]" + exe[1:].replace(".", r"\.")
+    gone = _kill_matching("[" + exe[0] + "]" + exe[1:].replace(".", r"\."), wait_gone, timeout)
+    close_launcher()
+    return gone
+
+
+def _kill_matching(pattern: str, wait_gone, timeout: float) -> bool:
+    import subprocess
+
     for sig in ("TERM", "KILL"):
         pids = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True).stdout.split()
         for pid in pids:
@@ -121,6 +130,36 @@ def close_game(exe: str = "D2R.exe", timeout: float = 30.0) -> bool:
         if wait_gone(timeout if sig == "TERM" else 10):
             return True
     return False
+
+
+LAUNCHER = r"[B]attle\.net"  # Battle.net.exe and its helpers, in the D2R Proton prefix
+
+
+def close_launcher(timeout: float = 15.0) -> bool:
+    """GLaDOS only: close the Battle.net launcher the bot started with D2R (bot/io/linux.py launch_game). Left
+    running, it gets logged out when Stephen signs in on Singularity (Stephen 2026-12-01). The next session starts
+    it again from the Steam shortcut with the saved login. Not on Windows: there the bot starts D2R directly, so a
+    running Battle.net is Stephen's own."""
+    import subprocess
+    import time
+
+    if sys.platform == "win32":
+        return True
+
+    def running() -> bool:
+        return subprocess.run(["pgrep", "-f", LAUNCHER], capture_output=True).returncode == 0
+
+    def wait_gone(t: float) -> bool:
+        end = time.monotonic() + t
+        while time.monotonic() < end:
+            if not running():
+                return True
+            time.sleep(1)
+        return not running()
+
+    if not running():
+        return True
+    return _kill_matching(LAUNCHER, wait_gone, timeout)
 
 
 def idle_seconds() -> float | None:
