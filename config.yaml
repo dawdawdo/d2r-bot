@@ -123,6 +123,12 @@ andy:                  # Andariel task (bot/tasks/andariel.py, bot/andy.py)
   safety: {chicken_hp_pct: 55, potion_hp_pct: 75}  # her poison keeps ticking: fell to 17-18 % past a 35 % chicken
                                                    # (11-22), and to 2 % from 91 % in the MF set (11-23 07:31)
 
+countess:              # The Countess (bot/tasks/countess.py, bot/countess.py)
+  timeout_s: 420
+  fight_s: 210
+  players: 1           # 2026-12-01: overnight at the session's players 7 (her HP x4): 24 kills, 30 misses (not dead
+                       # in 210 s), 38 chickens in 120 runs. Key chance 7.1 % at players 1 vs 9.8 % at 7 (per kill)
+
 baal:                  # Baal task (bot/tasks/baal.py, bot/baal.py; in progress)
   character: Smoked    # Stephen's Hammerdin (2026-11-27): Blizzaga can't hold the throne room (profiles.Smoked below)
   timeout_s: 600
