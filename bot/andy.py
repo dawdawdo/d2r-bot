@@ -102,7 +102,7 @@ class AndyFight:
             nb = name_bar(frame)
             if nb is None:
                 continue
-            if nb.get("andariel"):
+            if self.is_boss(frame, nb):
                 return (x, y), nb["life"], True
             self._save_name(frame, x, y)
             if other is None:
@@ -110,6 +110,10 @@ class AndyFight:
                 if i >= 12:  # well into the sweep with no sign of her: hit what's here now
                     break
         return other
+
+    def is_boss(self, frame, nb: dict) -> bool:
+        """The name bar is the boss's (subclasses: other bosses, bot/countess.py)."""
+        return bool(nb.get("andariel"))
 
     def _save_name(self, frame, x: int, y: int) -> None:
         """Debug (2026-11-23): fights that never see her keep finding a full-life monster where her bar always shows
@@ -360,17 +364,18 @@ class AndyFight:
             if not np.hypot(*v):
                 u = np.array([0.0, 1.0])
             step = np.array([u[0] * 380, u[1] * 380 * 0.6])  # screen offsets: the iso view squashes y
-            for _ in range(DEATH_HOPS):
+            hops_out = getattr(self, "death_hops", DEATH_HOPS)
+            for _ in range(hops_out):
                 self.hop(*step)
                 bx, by = bx - step[0] * 1.17, by - step[1] * 1.17  # the body slides the other way on screen
-            bot.sleep(DEATH_WAIT)
+            bot.sleep(getattr(self, "death_wait", DEATH_WAIT))
             self.clear_minions()
-            for _ in range(DEATH_HOPS - 1):  # back; the last hop below lands on the body
+            for _ in range(max(hops_out - 1, 0)):  # back; the last hop below lands on the body
                 self.hop(-step[0], -step[1])
                 bx, by = bx + step[0] * 1.17, by + step[1] * 1.17
             self.last = (int(np.clip(bx, 40, 1240)), int(np.clip(by, 60, 560)))
         else:
-            bot.sleep(DEATH_WAIT)
+            bot.sleep(getattr(self, "death_wait", DEATH_WAIT))
             self.clear_minions()
         if self.last:
             x, y = self.last

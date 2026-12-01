@@ -625,7 +625,7 @@ def area_score(frame: np.ndarray, name: str) -> float:
 DIGIT_W = 14  # px: the last glyph of a right-aligned area name plus margin ("Level 2" -> the "2")
 
 
-def area_is(frame: np.ndarray, name: str, threshold: float = 0.8) -> bool:
+def area_is(frame: np.ndarray, name: str, threshold: float = 0.8, digit: float | None = None) -> bool:
     """Area name matches `name`. Names ending in a digit (catacombs_2) must match on that digit too: "Catacombs Level 2"
     and "Level 3" differ in one glyph, so the whole name matches both at >= 0.95 (durance_level, 2026-10-29)."""
     from .vision.screen import ASSETS
@@ -643,7 +643,8 @@ def area_is(frame: np.ndarray, name: str, threshold: float = 0.8) -> bool:
     win = frame[max(gy - 2, 0) : gy + th + 2, max(gx - 2, 0) : gx + DIGIT_W + 2]
     if win.shape[0] < th or win.shape[1] < DIGIT_W:
         return False
-    return float(cv2.matchTemplate(_lap(win), _lap(t[:, -DIGIT_W:]), cv2.TM_CCOEFF_NORMED).max()) >= threshold
+    # `digit`: a stricter bar for the digit alone ("Tower Cellar Level 5" vs the Level 3 template: 0.876; right: 0.998)
+    return float(cv2.matchTemplate(_lap(win), _lap(t[:, -DIGIT_W:]), cv2.TM_CCOEFF_NORMED).max()) >= (digit or threshold)
 
 
 def on_level2(bot) -> bool:
@@ -685,15 +686,20 @@ EXIT_C = (628, 337)     # automap px (full-res screen) of her own spot: the mark
 AUTOMAP_SCALE = 8.0     # world px per automap px (a 287 px hop moved the automap 36 px)
 
 
-def exit_marks(frame: np.ndarray) -> list[tuple[float, float]]:
+def exit_marks(frame: np.ndarray, lit_ok: bool = False) -> list[tuple[float, float]]:
     """Screen points of purple exit marks on the automap (automap open). Purple belt potions, the area text's purple
-    lines and small specks are left out."""
+    lines and small specks are left out.
+
+    `lit_ok`: near her the floor is lit and automap_pixels finds no wall lines there, so the "sits in a wall" test
+    failed for every mark within ~300 px of her (Tower Cellar 4 2026-11-30: a perfect 8x12 mark, H 144, V 230, ring 0;
+    3 frames earlier, 50 px farther out, ring 21). With it, a blob of exactly the mark's size and color within the
+    lit area passes without that test."""
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     lines = automap_pixels(frame)
     m = ((hsv[..., 0] >= 130) & (hsv[..., 0] <= 168) & (hsv[..., 1] >= 60) & (hsv[..., 2] >= 90)).astype(np.uint8)
     m[:140, 1000:] = 0  # area name + terror zone lines
     m[590:] = 0  # HUD, belt
-    for x, y, w, h in STATIC:
+    for x, y, w, h in (STATIC_LIT if lit_ok else STATIC):
         m[y : y + h, x : x + w] = 0
     n, lab, st, cen = cv2.connectedComponentsWithStats(m)
     out = []
@@ -711,7 +717,16 @@ def exit_marks(frame: np.ndarray) -> list[tuple[float, float]]:
         ring = cv2.dilate(blob, np.ones((9, 9), np.uint8)) - blob
         if int((ring & lines[y0 : y + h + 4, x0 : x + w + 4]).sum()) >= 8:
             out.append((float(cen[i][0]), float(cen[i][1])))
+        elif (lit_ok and 55 <= st[i, 4] <= 95 and 6 <= w <= 10 and 10 <= h <= 14
+              and abs(cen[i][0] - EXIT_C[0]) <= LIT[0] and abs(cen[i][1] - EXIT_C[1]) <= LIT[1]):
+            out.append((float(cen[i][0]), float(cen[i][1])))
     return out
+
+
+# STATIC's box round her sprite (590-700, 230-370) hides every mark within ~300 px left / 570 right / 860 up of her on
+# the 1/8 automap: with lit_ok only her body's core is masked (the mark's own size/color test does the rest)
+STATIC_LIT = [(0, 0, 90, 85), (1040, 0, 240, 80), (614, 262, 40, 70)]
+LIT = (360, 220)  # px around her spot on the automap where the floor is lit (no automap wall lines are found there)
 
 
 def note_exit_marks(odo: AutomapOdometer, g: "StopGraph", stop: int, frame: np.ndarray) -> int:

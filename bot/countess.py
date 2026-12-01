@@ -8,11 +8,14 @@ wall for the label and click it (2026-11-30: the generic explorer drifted 3,000 
 from __future__ import annotations
 
 import logging
+import math
 
 import cv2
+import numpy as np
 
 from .config import ROOT
 from .controller import BotError, Controller
+from .nav import CENTER
 
 log = logging.getLogger(__name__)
 
@@ -46,27 +49,135 @@ def area_now(bot: Controller, names: list[str]) -> str | None:
 
     f = ensure_automap(bot)
     for n in names:
-        if (ROOT / "bot" / "assets" / "templates" / f"area_{n}.png").exists() and area_is(f, n):
+        if (ROOT / "bot" / "assets" / "templates" / f"area_{n}.png").exists() and area_is(f, n, digit=0.95):
             return n
     return None
 
 
+LEVELS = ["forgotten_tower"] + [f"tower_cellar_{i}" for i in range(1, 6)]
+
+
+def ensure_area_template(bot: Controller, name: str) -> None:
+    """First visit to a level without area_<name>.png: crop the area name (first line, right-aligned, top right of the
+    automap) as the template, the way area_tower_cellar_2.png sits (text box + 2 px left, 3 px right, y 24-40).
+    Refuses if a known level's template already matches the text (we're not where we think)."""
+    import numpy as np
+
+    path = ROOT / "bot" / "assets" / "templates" / f"area_{name}.png"
+    if path.exists():
+        return
+    known = [n for n in LEVELS if n != name]
+    if (other := area_now(bot, known)) is not None:
+        bot.save_failure(f"countess_area_{name}")
+        raise BotError(f"expected {name} but the area text matches {other}")
+    f = bot.capture.grab()
+    g = cv2.cvtColor(f[20:44, 1060:1280], cv2.COLOR_BGR2GRAY)
+    ys, xs = np.nonzero(g > 90)
+    if len(xs) < 50 or not 120 <= xs.max() - xs.min() <= 200:
+        bot.save_failure(f"countess_area_{name}")
+        raise BotError(f"no area name text to crop for {name}")
+    x0, x1 = 1060 + xs.min() - 2, 1060 + xs.max() + 3
+    cv2.imwrite(str(path), f[24:40, x0:x1])
+    log.info("new area template %s (%d px wide)", path.name, x1 - x0)
+
+
+def find_label(bot: Controller, around: tuple[int, int], radius: int, step: int) -> tuple[int, int] | None:
+    """Hover a grid around `around`, nearest first, for the stairs label. GLaDOS frames lag the cursor, and the label
+    match window is ~100 px wide, so the point that first shows the label can be a step or two past the stairs: confirm
+    it and the few points before it with a settled look, and return the first that still shows the label (Tower Cellar
+    2 2026-11-30 18:30: a fast-sweep point 340 px off was clicked; she walked to a doorway and stood)."""
+    from .durance import label_near
+    from .nav import frame_lag
+
+    label = cellar_label()
+    ax, ay = around
+    pts = sorted(((x, y) for y in range(ay - radius, ay + radius + 1, step) for x in range(ax - radius, ax + radius + 1, step)
+                  if 40 <= x <= 1240 and 40 <= y <= 560), key=lambda q: math.dist(q, around))
+    for i, (x, y) in enumerate(pts):
+        if i % 6 == 0:
+            bot.check()
+        bot.input.move(x, y)
+        bot.kill.sleep(0.1)
+        if not label_near(bot.capture.grab(), x, y, label):
+            continue
+        for q in [(x, y)] + pts[max(0, i - 4):i][::-1]:
+            bot.input.move(*q)
+            bot.kill.sleep(0.35 + frame_lag(bot))
+            if label_near(bot.capture.grab(), *q, label):
+                if q != (x, y):
+                    log.info("stairs label: sweep hit at %s, settled look at %s", (x, y), q)
+                return q
+        # 2026-11-30 18:34: no settled look showed it (Cellar 1 failed where the plain sweep always worked): the sweep's
+        # point, as before
+        log.info("stairs label: sweep hit at %s, no settled look confirmed it; using the sweep point", (x, y))
+        bot.save_failure("countess_label_unconfirmed")
+        return x, y
+    return None
+
+
+def _closer_by_mark(bot: Controller, here: str, mark: tuple[int, int], label: tuple[int, int]) -> tuple[int, int] | None:
+    """Teleport to ~90 % of the way to the exit mark, re-read it, hover where the label sits relative to it."""
+    from .nav import HOP_GAIN, TP_SETTLE, frame_lag, in_play
+
+    rel = np.array(label, float) - np.array(mark, float)  # label - mark, measured together
+    to_mark = np.array(mark, float) - CENTER
+    dx, dy = in_play(*(to_mark * 0.9 / HOP_GAIN))
+    bot.press(bot.cfg["hotkeys"]["skills"]["teleport"])
+    bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
+    bot.sleep(TP_SETTLE + frame_lag(bot) + 0.2)
+    predicted = to_mark - np.array([dx, dy]) * HOP_GAIN
+    _, offs = exit_view(bot)
+    near = [o for o in offs if math.dist(o, predicted) < 300]
+    now = min(near, key=lambda o: math.dist(o, predicted)) if near else predicted
+    hide_automap(bot)
+    guess = CENTER + now + rel
+    guess = (int(np.clip(guess[0], 60, 1220)), int(np.clip(guess[1], 60, 540)))
+    log.info("%s: teleported toward the mark; mark now %s (%s), label expected at %s", here, np.round(now).tolist(),
+             "read" if near else "predicted", guess)
+    return find_label(bot, guess, 160, 32) or find_label(bot, guess, 320, 48)
+
+
 def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int = 160, step: int = 32,
-                wait: float = 8.0) -> None:
-    """Hover around `around` for the "Tower Cellar Level" label, click it, wait until the area isn't `here` any more."""
-    from .durance import hover_find
+                wait: float = 8.0, closer: bool = True, mark: tuple[int, int] | None = None) -> None:
+    """Hover around `around` for the "Tower Cellar Level" label (a wider pass if it isn't there), teleport closer when
+    it's far (a click walks, and walls turned the 18:30 walk into a stand), click it, wait until the area isn't
+    `here` any more."""
+    from .nav import HOP_GAIN, TP_SETTLE, frame_lag, in_play
 
     hide_automap(bot)
-    p = hover_find(bot, around, cellar_label(), radius=radius, step=step)
+    p = find_label(bot, around, radius, step)
     if p is None and radius < WIDE:
         # Tower Cellar 2 2026-11-30: at the exit mark (her marker covers it then) the stairs label wasn't within 200 px
-        # (the next room east, ~500 px, looked like the stairs room): one wider pass before giving up
         log.info("%s: no stairs label within %d px of %s; widening to %d", here, radius, around, WIDE)
-        p = hover_find(bot, around, cellar_label(), radius=WIDE, step=step)
+        p = find_label(bot, around, WIDE, step)
     if p is None:
         bot.save_failure(f"countess_no_stairs_{here}")
         raise BotError(f"no Tower Cellar label near {around} in {here}")
     log.info("%s: stairs label at %s", here, p)
+    if mark is not None:
+        learn_stairs(bot.cfg, here, mark, p)
+    off = np.array(p, float) - CENTER
+    if closer and mark is not None and np.hypot(*off) > CLOSE:
+        # teleport onto the exit mark (the stairs tile), read the mark again, look at the same label-mark offset:
+        # both ends tied to readings (19:27: a teleport aimed at the label went through a wall, stairs lost)
+        q = _closer_by_mark(bot, here, mark, p)
+        if q is None:
+            bot.save_failure(f"countess_lost_stairs_{here}")
+            raise BotError(f"{here}: lost the stairs label after teleporting onto the mark")
+        p = q
+    elif closer and np.hypot(*off) > CLOSE:
+        dx, dy = in_play(*(off * 0.7 / HOP_GAIN))
+        bot.press(bot.cfg["hotkeys"]["skills"]["teleport"])
+        bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.2)
+        rest = off - np.array([dx, dy]) * HOP_GAIN
+        guess = (int(CENTER[0] + rest[0]), int(CENTER[1] + rest[1]))
+        q = find_label(bot, guess, 200, 32) or find_label(bot, guess, WIDE, 48)
+        if q is None:
+            bot.save_failure(f"countess_lost_stairs_{here}")
+            raise BotError(f"{here}: lost the stairs label after teleporting toward it")
+        log.info("%s: teleported closer; stairs label now at %s", here, q)
+        p = q
     bot.click(*p)
     t0 = bot.clock()
     while bot.clock() - t0 < wait:
@@ -83,7 +194,7 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
 
 def tower_to_cellar1(bot: Controller) -> None:
     """Forgotten Tower arrival -> Tower Cellar Level 1 (one room: hover the northwest wall's opening, click)."""
-    take_stairs(bot, FT_OPENING, "forgotten_tower")
+    take_stairs(bot, FT_OPENING, "forgotten_tower", closer=False)  # works 6/6 as a walk
 
 
 # --- Tower Cellar levels: teleport at the exit mark ------------------------------------------------
@@ -95,8 +206,11 @@ def tower_to_cellar1(bot: Controller) -> None:
 TURNS = [0, 35, -35, 70, -70, 105, -105, 180]
 HOP_MAX = 400      # px per hop (no odometry to keep: nav.MAX_HOP is a tracking limit)
 NEAR_EXIT = 220    # world px: close enough to hover for the label
+LAND_SHORT = 280   # world px: the approach aims this far short of the mark, so it stays in view and readable
+VIEW_X, VIEW_Y = 470, 180  # px: a mark read this close (screen box around her) is the stop
 UP_EXIT = 300      # world px: at arrival the way back up is under her
 WIDE = 420         # screen px: second, wider hover pass for the stairs label
+CLOSE = 200        # screen px: a stairs label farther than this gets a teleport toward it before the click
 
 
 SAME_MARK = 500   # world px: a mark this close to where we expect one is that one
@@ -110,7 +224,8 @@ def exit_view(bot: Controller):
     from .durance import AUTOMAP_SCALE, EXIT_C, ensure_automap, exit_marks
 
     f = ensure_automap(bot)
-    return f, [np.array([(mx - EXIT_C[0]) * AUTOMAP_SCALE, (my - EXIT_C[1]) * AUTOMAP_SCALE]) for mx, my in exit_marks(f)]
+    return f, [np.array([(mx - EXIT_C[0]) * AUTOMAP_SCALE, (my - EXIT_C[1]) * AUTOMAP_SCALE])
+               for mx, my in exit_marks(f, lit_ok=True)]
 
 
 def seek_offset(frame):
@@ -139,6 +254,7 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
     from .nav import CENTER, HOP_GAIN, TP_SETTLE, frame_lag, in_play
 
     use_style("tunnel")
+    ensure_area_template(bot, here)
     up = np.zeros(2)  # the way back up: tracked like the target, never taken
     target = None
     seen = False      # the target was read off the automap this hop (not just carried from the last one)
@@ -158,16 +274,24 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
                     log.info("%s: exit mark %d px away (%s)", here, math.hypot(*pick), pick.round().tolist())
                 target = pick
                 seen = True
+        if target is not None and seen and abs(target[0]) <= VIEW_X and abs(target[1]) <= VIEW_Y:
+            # the mark read off the automap and its spot is on screen: hover there (+ this level's learned offset).
+            # Walking onto it hides it under her marker (or the lit floor washes it out), and then the stop point was
+            # only predicted: stairs labels turned up 100-470 px away, or not at all (18:53, 19:05)
+            log.info("%s: exit mark in view at %s", here, target.round().tolist())
+            break
         if target is not None and math.hypot(*target) < NEAR_EXIT:
-            log.info("%s: at the exit mark (%s, %s)", here, target.round().tolist(),
-                     "read off the automap" if seen else "carried: the mark isn't showing (under her marker?)")
+            log.info("%s: at the exit mark (%s, carried: the mark isn't showing)", here, target.round().tolist())
             break
         aim = target if target is not None else seek_offset(frame)
         if aim is None:
             bot.save_failure(f"countess_no_mark_{here}")
             raise BotError(f"no exit mark and no far corridors on the automap in {here}")
         ang = math.atan2(aim[1], aim[0]) + math.radians(TURNS[k % len(TURNS)])
-        step = min(math.hypot(*aim) / HOP_GAIN, HOP_MAX)
+        dist = math.hypot(*aim)
+        if target is not None:
+            dist = max(dist - LAND_SHORT, 60.0)  # land with the mark still in view
+        step = min(dist / HOP_GAIN, HOP_MAX)
         dx, dy = in_play(step * math.cos(ang), step * math.sin(ang))
         pre = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
         bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
@@ -184,8 +308,95 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
         if shots:
             shots(f"{here}_{i:02d}")
         log.info("%s hop %d: %s, %s", here, i + 1, "moved" if moved else "blocked",
-                 f"exit {math.hypot(*target):.0f} px" if target is not None else "seeking")
+                 f"exit {math.hypot(*target):.0f} px ({'read' if seen else 'carried'} before the hop)"
+                 if target is not None else "seeking")
     else:
         bot.save_failure(f"countess_exit_far_{here}")
         raise BotError(f"{here}: no exit reached after {max_hops} hops")
-    take_stairs(bot, (int(CENTER[0] + target[0]), int(CENTER[1] + target[1])), here, radius=200, step=48)
+    learned = stairs_offset(bot.cfg, here)
+    mark = (int(CENTER[0] + target[0]), int(CENTER[1] + target[1]))
+    around = (int(np.clip(mark[0] + learned[0], 60, 1220)), int(np.clip(mark[1] + learned[1], 60, 540)))
+    take_stairs(bot, around, here, radius=200, step=48, mark=mark if seen else None)
+
+
+def _stairs_file(cfg: dict):
+    return ROOT / "maps" / cfg["game"]["route"] / "countess_stairs.json"
+
+
+def stairs_offset(cfg: dict, here: str) -> tuple[float, float]:
+    """Learned screen offset from a level's exit mark (as read off the automap) to where its stairs label shows.
+    Her map seed is fixed, so it's the same every game."""
+    import json
+
+    try:
+        d = json.loads(_stairs_file(cfg).read_text()).get(here)
+    except (OSError, ValueError):
+        d = None
+    return (d["dx"], d["dy"]) if d else (0.0, 0.0)
+
+
+def learn_stairs(cfg: dict, here: str, mark: tuple[int, int], label: tuple[int, int]) -> None:
+    """Running mean of label - mark (screen px) per level, from finds made while the mark was read off the automap."""
+    import json
+
+    f = _stairs_file(cfg)
+    try:
+        d = json.loads(f.read_text())
+    except (OSError, ValueError):
+        d = {}
+    e = d.get(here, {"dx": 0.0, "dy": 0.0, "n": 0})
+    n = min(e["n"], 9) + 1
+    dx, dy = label[0] - mark[0], label[1] - mark[1]
+    e = {"dx": round(e["dx"] + (dx - e["dx"]) / n, 1), "dy": round(e["dy"] + (dy - e["dy"]) / n, 1), "n": e["n"] + 1}
+    d[here] = e
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(d, indent=1, sort_keys=True))
+    log.info("%s: stairs label %s from the mark (mean now %s, %d finds)", here, (dx, dy), (e["dx"], e["dy"]), e["n"])
+
+
+# --- the Countess (Tower Cellar Level 5) -----------------------------------------------------------------------------
+# Arrival 2026-11-30 18:24: the stairs land her at the east side of the Countess's room; the corrupted rogues were
+# fighting the merc ~300-450 px west. The Countess (corruptrogue3, Fire Enchanted: fire burst on death, no poison
+# clouds) is cold immune in Hell: Blizzaga carries Cold Rupture (sundered). Same fight as Andariel's (bot/andy.py):
+# hover sweeps for her name bar, Blizzard / Glacial Spike, keep-away hops, then loot where she fell.
+SEARCH_HOP = (-300, 0)  # screen px: no one in view -> toward the room west of the stairs
+
+
+def _fight_base():
+    from .andy import AndyFight
+
+    return AndyFight
+
+
+class CountessFight(_fight_base()):
+    death_hops = 0      # no poison burst to wait out (her Fire Enchanted burst comes as she dies)
+    death_wait = 1.5
+
+    def is_boss(self, frame, nb: dict) -> bool:
+        from .vision.namebar import TEMPLATES, is_named
+
+        return (TEMPLATES / "name_countess.png").exists() and is_named(frame, "countess")
+
+    def toward_throne(self) -> None:
+        """Nothing (or only minions) in view: toward the last monster seen, else west into her room."""
+        if self.threat:
+            x, y = self.threat
+            v = np.array([x - CENTER[0], y - CENTER[1]], float)
+            n = float(np.hypot(*v)) or 1.0
+            self.say(f"toward the last monster seen at {self.threat}")
+            self.hop(*(v / n * min(n, 380)))
+        else:
+            self.hop(*SEARCH_HOP)
+
+
+def fight(bot, limit: float = 120) -> dict:
+    """In Tower Cellar Level 5 at the stairs: kill her, loot. {"countess": 0/1, "picked": [...]}"""
+    f = CountessFight(bot)
+    dead = f.kill(limit=limit)
+    log.info("the Countess %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
+    if not dead:
+        bot.save_failure("countess_not_killed")
+        if f.last is not None and f.life < 0.6:
+            return {"countess": 0, "picked": f.loot()}
+        return {"countess": 0, "picked": []}
+    return {"countess": 1, "picked": f.loot()}
