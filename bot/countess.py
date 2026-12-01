@@ -363,7 +363,8 @@ def learn_stairs(cfg: dict, here: str, mark: tuple[int, int], label: tuple[int, 
 SEARCH = [math.pi] * 7 + [-math.pi / 2] * 4 + [math.pi / 2] * 8   # west, then north, then south (the survey's path)
 SEARCH_STEP = 330  # screen px per search hop
 BAR_DIR = ROOT / "scratch" / "countess_bars"
-SPOT_NEAR = 260    # world px: this close to her learned spot -> fight from here
+SPOT_NEAR = 600    # world px short of her learned spot -> the fight closes in from here (260 landed Blizzaga in her
+                   # pack: 100 -> 5 % at 21:47; the fight loop's keep-away rules do the last part)
 SPOT_HOPS = 16
 
 
@@ -448,7 +449,7 @@ class CountessFight(_fight_base()):
             m = up_mark(bot, predicted=pred)
             if m is None or math.dist(m, pred) > 900:
                 misses += 1  # under her at arrival (her sprite hides it), or a stray read: dead-reckon a little
-                if misses > 2 and i > 0:
+                if misses > 4 and i > 0:  # close to the stairs her sprite / lit floor still hide it (lost at hop 2)
                     self.say(f"to her spot: lost the up-stairs mark (hop {i})")
                     return False
                 m = pred
@@ -458,7 +459,8 @@ class CountessFight(_fight_base()):
             target = m + spot
             dist = float(np.hypot(*target))
             if dist < SPOT_NEAR:
-                self.say(f"at her spot ({np.round(target).tolist()} off) after {i} hops")
+                self.her_world = self.offset + target  # where to close in: toward_throne heads there
+                self.say(f"near her spot ({np.round(target).tolist()} off) after {i} hops")
                 return True
             ang = math.atan2(target[1], target[0]) + math.radians(TURNS[k % len(TURNS)])
             step = min(dist / HOP_GAIN, HOP_MAX)
