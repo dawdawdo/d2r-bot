@@ -56,6 +56,8 @@ CATALOG = [
      "about": "Catacombs Level 4. Quest drop every kill: rings (SoJ), statues. About 2-3 min a run. Needs her MF gear."},
     {"name": "pit", "title": "The Pit",
      "about": "Tamoe Highland, area level 85: same plate odds as the tunnels, weaker monsters. Route in progress."},
+    {"name": "countess", "title": "The Countess",
+     "about": "Forgotten Tower, Tower Cellar 5: Terror keys and runes. Needs Cold Rupture in Blizzaga's inventory. Fight in progress."},
     {"name": "baal", "title": "Baal",
      "about": "Worldstone Keep, five waves at the throne, then Baal. Worusk's End (statue), anything. Route in progress."},
 ]
@@ -69,8 +71,9 @@ def _classes() -> dict:
     from .pit import Pit
     from .tunnels import AncientTunnels
     from .baal import Baal
+    from .countess import Countess
 
-    return {c.name: c for c in (LowerKurast, Mephisto, AncientTunnels, Pit, Andariel, Baal)}
+    return {c.name: c for c in (LowerKurast, Mephisto, AncientTunnels, Pit, Andariel, Countess, Baal)}
 
 
 def catalog(cfg: dict) -> list[dict]:

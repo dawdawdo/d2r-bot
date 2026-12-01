@@ -541,6 +541,8 @@ def main() -> int:
                     row.update(chests=stats.get("chests", ""), picked=" ".join(stats.get("picked", [])))
                     if stats.get("andy") == 0:  # the fight ran out without a kill: not "ok" (Stephen 2026-11-23 read the
                         row.update(result="miss", error="Andariel not killed")  # 155 "ok" runs as kills; 108 were)
+                    if stats.get("countess") == 0:
+                        row.update(result="miss", error="the Countess not killed")
                     stow = any(p != "rejuv" for p in stats.get("picked", []))
                     if any(p in ("unique", "set") for p in stats.get("picked", [])):
                         # to the stash at the next town stop, not when the inventory fills hours later (2026-11-24

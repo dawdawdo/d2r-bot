@@ -223,11 +223,11 @@ class AndyFight:
                     continue
                 if hit is None:
                     misses += 1
-                    self.wide = misses >= 2  # two empty sweeps: next one covers the whole view
+                    self.wide = misses >= getattr(self, "wide_after", 2)  # two empty sweeps: the whole view next
                     if self.life <= 0.06 and casts:  # her bar was nearly empty and now it's gone: dead
                         self.seen_dead = True
                         return True
-                    if misses % EMPTY_SWEEPS == 0:  # nothing in view: the next search point
+                    if misses % getattr(self, "empty_sweeps", EMPTY_SWEEPS) == 0:  # nothing in view: next search point
                         self.toward_throne()
                     continue
                 misses = 0
@@ -243,6 +243,12 @@ class AndyFight:
                     self.toward_throne()
                     continue
                 self.threat = (x, y)
+                mtc = getattr(self, "minion_too_close", 0)
+                if not her and mtc and iso_dist(x, y) < mtc and time.time() - self.backed_at > 1.5:
+                    # a pack closing in (the Countess's: 6 minions + fire walls, 93 -> 13 % in a second, 20:42)
+                    self.backed_at = time.time()
+                    self.away_from(x, y)
+                    continue
                 if her:
                     self.last, self.life = (x, y), life
                     self.her_at = time.time()
@@ -268,7 +274,7 @@ class AndyFight:
                     self.away_from(x, y)
                     self.last = None
                     continue
-                if her and iso_dist(x, y) < TOO_CLOSE and time.time() - self.backed_at > 2.0:
+                if her and iso_dist(x, y) < getattr(self, "too_close", TOO_CLOSE) and time.time() - self.backed_at > 2.0:
                     # (before the Statics too: waiting for Static range let her poison land, 03:32). Not twice in a
                     # row within 2 s: a hop blocked by the walls leaves her where she was, and then casting is better
                     self.backed_at = time.time()

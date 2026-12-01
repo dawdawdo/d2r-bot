@@ -355,11 +355,14 @@ def learn_stairs(cfg: dict, here: str, mark: tuple[int, int], label: tuple[int, 
 
 
 # --- the Countess (Tower Cellar Level 5) -----------------------------------------------------------------------------
-# Arrival 2026-11-30 18:24: the stairs land her at the east side of the Countess's room; the corrupted rogues were
-# fighting the merc ~300-450 px west. The Countess (corruptrogue3, Fire Enchanted: fire burst on death, no poison
-# clouds) is cold immune in Hell: Blizzaga carries Cold Rupture (sundered). Same fight as Andariel's (bot/andy.py):
-# hover sweeps for her name bar, Blizzard / Glacial Spike, keep-away hops, then loot where she fell.
-SEARCH_HOP = (-300, 0)  # screen px: no one in view -> toward the room west of the stairs
+# Arrival: the stairs land her at the east side of a room with an exit west. Survey 2026-11-30 19:36 (Terrorized hour):
+# west x7 then north: her minions ("Dark Stalker", Demon - Minion) were round stops 9-10, ~2-3 hops north of the west
+# end; Ghosts / Dark Archers on the way. The Countess (corruptrogue3, Fire Enchanted: fire burst as she dies, no poison
+# clouds) is cold immune in Hell: Blizzaga carries Cold Rupture (sundered). Her name bar is gold (a super unique; no
+# template of it yet: namebar.gold_name). Same fight as Andariel's (bot/andy.py) once she's seen.
+SEARCH = [math.pi] * 7 + [-math.pi / 2] * 4 + [math.pi / 2] * 8   # west, then north, then south (the survey's path)
+SEARCH_STEP = 330  # screen px per search hop
+BAR_DIR = ROOT / "scratch" / "countess_bars"
 
 
 def _fight_base():
@@ -371,27 +374,131 @@ def _fight_base():
 class CountessFight(_fight_base()):
     death_hops = 0      # no poison burst to wait out (her Fire Enchanted burst comes as she dies)
     death_wait = 1.5
+    empty_sweeps = 1    # an empty ring sweep -> the next search hop (Andariel waits 3, with whole-view sweeps)
+    too_close = 400     # iso px (Andariel's): 220 let her pack and fire walls reach Blizzaga (20:42: 93 -> 13 %)
+    minion_too_close = 260  # iso px: any monster this close -> one hop away first
+
+    def find(self):
+        hit = super().find()
+        if hit and hit[2]:  # where she is, in the fight's own frame (offset = Blizzaga's drift from the start)
+            (x, y), _, _ = hit
+            self.her_world = self.offset + np.array([x - CENTER[0], y - CENTER[1]], float)
+        return hit
+    wide_after = 99     # no whole-view sweeps: ~15 s each, standing still among Cellar 5's packs (20:26 chicken)
 
     def is_boss(self, frame, nb: dict) -> bool:
-        from .vision.namebar import TEMPLATES, is_named
+        from .vision.namebar import TEMPLATES, gold_name, is_named
 
-        return (TEMPLATES / "name_countess.png").exists() and is_named(frame, "countess")
+        if (TEMPLATES / "name_countess.png").exists():
+            return bool(nb.get("countess")) or is_named(frame, "countess")
+        if not gold_name(frame):
+            return False
+        if getattr(self, "bars_saved", 0) < 4:  # for the template (name_countess.png)
+            import time
+
+            BAR_DIR.mkdir(parents=True, exist_ok=True)
+            cv2.imwrite(str(BAR_DIR / f"{time.strftime('%m%d-%H%M%S')}.png"), frame[0:90, 400:880])
+            self.bars_saved = getattr(self, "bars_saved", 0) + 1
+        return True
+
+    def sweep(self):
+        """The whole ring around her (no early exit like find()): the boss if she's on it, else the first monster."""
+        from .vision.namebar import name_bar
+
+        bot, other = self.bot, None
+        for i, (x, y) in enumerate(self._points()):
+            if i % 6 == 0:
+                bot.check()
+            bot.input.move(x, y)
+            bot.kill.sleep(0.05)
+            frame = bot.capture.grab()
+            nb = name_bar(frame)
+            if nb is None:
+                continue
+            if self.is_boss(frame, nb):
+                return (x, y), nb["life"], True
+            if other is None:
+                other = ((x, y), nb["life"], False)
+        return other
+
+    def search(self) -> bool:
+        """Hop along SEARCH (turning when blocked), a ring sweep at every stop, until her gold bar shows. Monsters in
+        reach get a Blizzard on the way."""
+        from .andy import iso_dist
+        from .nav import TP_SETTLE, frame_lag, in_play
+
+        bot, k = self.bot, 0
+        for i, heading in enumerate(SEARCH):
+            hit = self.sweep()
+            if hit and hit[2]:
+                self.last, self.life = hit[0], hit[1]
+                self.say(f"search stop {i}: the Countess at {hit[0]} ({hit[1]:.2f})")
+                return True
+            if hit and iso_dist(*hit[0]) < 360:
+                self.threat = hit[0]
+                bot.press(self.sk["blizzard"])
+                bot.click(*hit[0], "right", hover=0)
+                self.blizz_at = __import__("time").time()
+                bot.sleep(0.4)
+            ang = heading + math.radians(TURNS[k % len(TURNS)])
+            dx, dy = in_play(SEARCH_STEP * math.cos(ang), SEARCH_STEP * 0.6 * math.sin(ang))
+            pre = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
+            bot.press(self.sk["teleport"])
+            bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
+            bot.sleep(TP_SETTLE + frame_lag(bot) + 0.15)
+            bot.observe()
+            post = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
+            k = 0 if float(np.abs(post - pre).mean()) >= 8 else k + 1
+            self.say(f"search stop {i}: {'monster ' + str(hit[0]) if hit else 'nothing'}, hop {'blocked' if k else 'moved'}")
+        return False
 
     def toward_throne(self) -> None:
-        """Nothing (or only minions) in view: toward the last monster seen, else west into her room."""
+        """Nothing new in view: the next hop along the survey path (turning when blocked); past its end, toward the
+        last monster seen, else west."""
+        her = getattr(self, "her_world", None)
+        if her is not None:  # seen her: back to where she was, not on along the path (20:32: lost her that way)
+            v = her - self.offset
+            n = float(np.hypot(*v))
+            if n > 60:
+                self.say(f"back toward her last spot ({np.round(v).tolist()} away)")
+                self.hop(*(v / n * min(n, 380)))
+                return
+        path = getattr(self, "path", None)
+        if path:
+            from .nav import TP_SETTLE, frame_lag, in_play
+
+            bot = self.bot
+            k = getattr(self, "turn", 0)
+            ang = path[0] + math.radians(TURNS[k % len(TURNS)])
+            dx, dy = in_play(SEARCH_STEP * math.cos(ang), SEARCH_STEP * 0.6 * math.sin(ang))
+            pre = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
+            self.hop(dx, dy)
+            post = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
+            if float(np.abs(post - pre).mean()) >= 8:
+                path.pop(0)
+                self.turn = 0
+            else:
+                self.turn = k + 1
+            self.say(f"search hop ({len(path)} left on the path)")
+            return
         if self.threat:
             x, y = self.threat
             v = np.array([x - CENTER[0], y - CENTER[1]], float)
             n = float(np.hypot(*v)) or 1.0
-            self.say(f"toward the last monster seen at {self.threat}")
             self.hop(*(v / n * min(n, 380)))
         else:
-            self.hop(*SEARCH_HOP)
+            self.hop(-300, 0)
 
 
 def fight(bot, limit: float = 120) -> dict:
-    """In Tower Cellar Level 5 at the stairs: kill her, loot. {"countess": 0/1, "picked": [...]}"""
+    """In Tower Cellar Level 5 at the stairs: find her, kill her, loot. {"countess": 0/1, "picked": [...]}"""
+    from .durance import automap_shown
+
+    if automap_shown(bot.capture.grab()):
+        bot.press("tab")
+        bot.kill.sleep(0.3)
     f = CountessFight(bot)
+    f.path = list(SEARCH)  # the fight loop walks it (toward_throne) while nothing new is in view
     dead = f.kill(limit=limit)
     log.info("the Countess %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
     if not dead:
