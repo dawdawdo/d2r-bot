@@ -152,7 +152,7 @@ for x in o:
                     il=x['ilvl'], st=lines(x['stats']), rw=bool(x['runeword']), set=x.get('set', ''), eq=x['pos']['mode'] == 'Equipped',
                     **({'so': x['nsock']} if x.get('nsock') else {}),
                     **({'sl': x['pos'].get('body_location')} if x['pos']['mode'] == 'Equipped' else {}), **cell(x),
-                    **({'ic': icon(x)} if icon(x) else {})))
+                    **({'ic': icon(x)} if icon(x) else {}), **({'sd': x['seed']} if x.get('seed') else {})))
 
 # ---------- runeword bases on hand (2026-11-28, Stephen: highlight runewords he has both the base and the runes for) ----------
 # A base = a plain (normal / superior) item, not worn, no runeword, with exactly as many sockets as the runeword has

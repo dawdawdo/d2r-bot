@@ -19,9 +19,11 @@ if prev and prev.get('snap') and prev.get('snap') != D.get('snap'):
     if before[k] > 0: before[k] -= 1
     else: new.append(ix)
   runes = {r: D['runes'][r] - prev.get('runes', {}).get(r, 0) for r in D['runes'] if D['runes'][r] != prev.get('runes', {}).get(r, 0)}
+  pm, nm = prev.get('mats', {}), D.get('mats', {})  # uber keys, organs, essences, tokens, statues (2026-12-01)
+  mats = {k: nm.get(k, 0) - pm.get(k, 0) for k in set(pm) | set(nm) if nm.get(k, 0) != pm.get(k, 0)}
   pc, nc = prev.get('chron', {}), D.get('chron', {})
   found = lambda key: sorted(set(pc.get(key, [])) - set(nc.get(key, [])))
-  D['delta'] = dict(since=prev.get('snap'), items=new, runes=runes, u=found('mu'), s=found('ms'),
+  D['delta'] = dict(since=prev.get('snap'), items=new, runes=runes, mats=mats, u=found('mu'), s=found('ms'),
                     rw=sorted(set(nc.get('rw', [])) - set(pc.get('rw', []))))
 elif prev.get('delta') and 'delta' not in D:
   D['delta'] = prev['delta']
@@ -31,16 +33,30 @@ elif prev.get('delta') and 'delta' not in D:
 now = int(time.time() * 1000)
 changed = bool(prev) and prev.get('snap') != D.get('snap')
 sig = lambda i: (i['n'], i['b'], i['q'], i.get('il'), i.get('e'))
-stamps = collections.defaultdict(list)
+# 2026-12-01: an item is the same item while its seed (the save's per-item random id, unique for gear) and its name
+# and base stay the same; a new runeword or a cube upgrade on the same item counts as new. Items that vanish keep
+# their stamp in `gone` for 30 days: a death puts the worn gear on the corpse (not read), and picking the corpse up
+# re-stamped all of Blizzaga's gear as new (12-01 04:41; ThroatCutter's 11-30 12:50). Older data without seeds
+# falls back to matching by sig.
+ikey = lambda i: f"{i['sd']}|{i['n']}|{i['b']}" if i.get('sd') else None
+by_key = {ikey(i): i.get('nt', 0) for i in prev.get('items', []) if ikey(i)}
+by_sig = collections.defaultdict(list)
 for i in prev.get('items', []):
-  stamps[sig(i)].append(i.get('nt', 0))
+  if not ikey(i): by_sig[sig(i)].append(i.get('nt', 0))
+gone = {k: v for k, v in (prev.get('gone') or {}).items() if now - v[1] < 30 * 86400 * 1000}
 for i in D['items']:
-  have = stamps.get(sig(i))
-  i['nt'] = have.pop(0) if have else (now if changed else 0)
+  k = ikey(i)
+  if k and k in by_key: i['nt'] = by_key.pop(k)
+  elif k and k in gone: i['nt'] = gone.pop(k)[0]
+  elif by_sig.get(sig(i)): i['nt'] = by_sig[sig(i)].pop(0)
+  else: i['nt'] = now if changed else 0
+for k, nt in by_key.items():  # in the previous build, not in this one
+  gone[k] = [nt, now]
+D['gone'] = gone
 news = [e for e in prev.get('news', []) if now - e.get('t', 0) < 30 * 86400 * 1000]
 dl = D.get('delta') or {}
-if changed and dl.get('since') == prev.get('snap') and any(dl.get(k) for k in ('runes', 'u', 's', 'rw')):
-  news.append({'t': now, **{k: dl.get(k) or ({} if k == 'runes' else []) for k in ('runes', 'u', 's', 'rw')}})
+if changed and dl.get('since') == prev.get('snap') and any(dl.get(k) for k in ('runes', 'mats', 'u', 's', 'rw')):
+  news.append({'t': now, **{k: dl.get(k) or ({} if k in ('runes', 'mats') else []) for k in ('runes', 'mats', 'u', 's', 'rw')}})
 D['news'] = news[-300:]
 # ---- the bot character's stat totals for the Bot tab's "Current gear" (d2r-bot bot/gear.py) ----
 try:
