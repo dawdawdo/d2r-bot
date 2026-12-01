@@ -230,15 +230,18 @@ def cube_stash(bot: Controller) -> int:
     return done
 
 
+def cube_due(bot: Controller) -> bool:
+    """Cubing on and `cube.every_hours` since the last time."""
+    ccfg = bot.cfg.get("cube", {})
+    return bool(ccfg.get("enabled", False)) and time.time() - state.load().get("cubed_at", 0) >= ccfg.get("every_hours", 6) * 3600
+
+
 def cube_if_due(bot: Controller) -> int:
-    """Every `cube.every_hours`: open the stash and cube. In town only."""
+    """Every `cube.every_hours`: open the stash and cube. In town only (the Act 3 route, and the Rogue Encampment's
+    town stop since 2026-12-01: Andariel / Countess sessions never cubed)."""
     from .town import open_stash
 
-    ccfg = bot.cfg.get("cube", {})
-    if not ccfg.get("enabled", False):
-        return 0
-    st = state.load()
-    if time.time() - st.get("cubed_at", 0) < ccfg.get("every_hours", 6) * 3600:
+    if not cube_due(bot):
         return 0
     if not open_stash(bot):
         return 0

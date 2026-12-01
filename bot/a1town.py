@@ -754,6 +754,11 @@ def town_stop(bot: Controller, cfg: dict, repair: bool = False, stow: bool = Fal
     elif deposit_gold(bot) is not None:  # carrying the max: only then does it open the stash
         walked = True
         close_stash(bot)
+    from .cubing import cube_due, cube_if_due
+
+    if cube_due(bot):  # every cube.every_hours, as on the Act 3 route (2026-12-01: Act 1 sessions never cubed)
+        walked = True
+        cube_if_due(bot)
     if getattr(bot, "merc_revive", True) and not merc_alive(bot) and not (bot.kill.sleep(1.5) or merc_alive(bot)):
         # (a second look: his portrait comes late after a game loads; 00:38 a walk to Kashya with him alive)
         _log_merc_portrait(bot)
