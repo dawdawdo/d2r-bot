@@ -363,6 +363,52 @@ def learn_stairs(cfg: dict, here: str, mark: tuple[int, int], label: tuple[int, 
 SEARCH = [math.pi] * 7 + [-math.pi / 2] * 4 + [math.pi / 2] * 8   # west, then north, then south (the survey's path)
 SEARCH_STEP = 330  # screen px per search hop
 BAR_DIR = ROOT / "scratch" / "countess_bars"
+SPOT_NEAR = 260    # world px: this close to her learned spot -> fight from here
+SPOT_HOPS = 16
+
+
+def _spot_file(cfg: dict):
+    return ROOT / "maps" / cfg["game"]["route"] / "countess_spot.json"
+
+
+def countess_spot(cfg: dict):
+    """Where she stands relative to Tower Cellar 5's up-stairs mark (world px, running mean), or None. Her map seed
+    is fixed, so her room is the same every game; the scripted path drifted (keep-away hops, blocked turns) and
+    found her in 1 of 4 games (21:14-21:35)."""
+    import json
+
+    try:
+        d = json.loads(_spot_file(cfg).read_text())
+    except (OSError, ValueError):
+        return None
+    return np.array([d["dx"], d["dy"]], float) if d.get("n") else None
+
+
+def learn_spot(cfg: dict, rel) -> None:
+    import json
+
+    f = _spot_file(cfg)
+    try:
+        d = json.loads(f.read_text())
+    except (OSError, ValueError):
+        d = {"dx": 0.0, "dy": 0.0, "n": 0}
+    n = min(d["n"], 9) + 1
+    d = {"dx": round(d["dx"] + (rel[0] - d["dx"]) / n, 1), "dy": round(d["dy"] + (rel[1] - d["dy"]) / n, 1),
+         "n": d["n"] + 1}
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(d, indent=1))
+    log.info("the Countess at %s from the up stairs (mean now %s, %d sightings)", np.round(rel).tolist(),
+             (d["dx"], d["dy"]), d["n"])
+
+
+def up_mark(bot: Controller, predicted=None):
+    """The up-stairs exit mark's offset from Blizzaga (world px) off the automap (the level's only mark), then the
+    automap off again. The one nearest `predicted` if several; None if none shows."""
+    _, offs = exit_view(bot)
+    hide_automap(bot)
+    if not offs:
+        return None
+    return min(offs, key=lambda o: math.dist(o, predicted)) if predicted is not None else offs[0]
 
 
 def _fight_base():
@@ -383,7 +429,50 @@ class CountessFight(_fight_base()):
         if hit and hit[2]:  # where she is, in the fight's own frame (offset = Blizzaga's drift from the start)
             (x, y), _, _ = hit
             self.her_world = self.offset + np.array([x - CENTER[0], y - CENTER[1]], float)
+            if not getattr(self, "spot_learned", False):
+                self.spot_learned = True  # once a fight: the automap look costs ~0.5 s mid-fight
+                m = up_mark(self.bot, predicted=-self.offset)
+                if m is not None:
+                    learn_spot(self.bot.cfg, np.array([x - CENTER[0], y - CENTER[1]], float) - m)
         return hit
+
+    def to_spot(self) -> bool:
+        """Teleport to her learned spot, re-reading the up-stairs mark every hop (as the cellars' exits)."""
+        from .nav import HOP_GAIN, TP_SETTLE, frame_lag, in_play
+
+        spot = countess_spot(self.bot.cfg)
+        if spot is None:
+            return False
+        bot, k, pred, misses = self.bot, 0, np.zeros(2), 0  # arrival: the up stairs are under her
+        for i in range(SPOT_HOPS):
+            m = up_mark(bot, predicted=pred)
+            if m is None or math.dist(m, pred) > 900:
+                misses += 1  # under her at arrival (her sprite hides it), or a stray read: dead-reckon a little
+                if misses > 2 and i > 0:
+                    self.say(f"to her spot: lost the up-stairs mark (hop {i})")
+                    return False
+                m = pred
+            else:
+                misses = 0
+            pred = m
+            target = m + spot
+            dist = float(np.hypot(*target))
+            if dist < SPOT_NEAR:
+                self.say(f"at her spot ({np.round(target).tolist()} off) after {i} hops")
+                return True
+            ang = math.atan2(target[1], target[0]) + math.radians(TURNS[k % len(TURNS)])
+            step = min(dist / HOP_GAIN, HOP_MAX)
+            dx, dy = in_play(step * math.cos(ang), step * math.sin(ang))
+            pre = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
+            self.hop(dx, dy)
+            bot.observe()
+            post = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
+            moved = float(np.abs(post - pre).mean()) >= 8
+            k = 0 if moved else k + 1
+            if moved:
+                pred = pred - np.array([dx, dy]) * HOP_GAIN
+        self.say("to her spot: out of hops")
+        return False
     wide_after = 99     # no whole-view sweeps: ~15 s each, standing still among Cellar 5's packs (20:26 chicken)
 
     def is_boss(self, frame, nb: dict) -> bool:
@@ -509,7 +598,7 @@ def fight(bot, limit: float = 120) -> dict:
         bot.press("tab")
         bot.kill.sleep(0.3)
     f = CountessFight(bot)
-    f.path = list(SEARCH)  # the fight loop walks it (toward_throne) while nothing new is in view
+    f.path = [] if f.to_spot() else list(SEARCH)  # no learned spot yet: the survey path (toward_throne) finds her
     dead = f.kill(limit=limit)
     log.info("the Countess %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
     if not dead:
