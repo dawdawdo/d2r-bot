@@ -157,17 +157,18 @@ def test_held_runes_pile_up_and_the_runes_below_cube_into_them():
     assert all(have[r] >= 5 for r in ("Ith", "Ral", "Sol", "Shael", "Dol"))
 
 
-def test_default_plan_stops_at_hel_and_sol_shael_dol_go_into_it():
-    """Stephen 2026-12-01: everything cubes up to Hel and stops there; Sol, Shael and Dol keep none."""
-    counts = {"El": 9, "Thul": 30, "Amn": 30, "Sol": 9, "Shael": 9, "Dol": 9, "Hel": 4, "Io": 20, "Lum": 20,
-              "Chipped Topaz": 40, "Chipped Amethyst": 40, "Chipped Sapphire": 40, "Chipped Ruby": 40,
-              "Chipped Emerald": 40, "Chipped Diamond": 40, "Flawed Topaz": 40}
-    steps = cube.plan(counts, bottom=cube.BOTTOM_RUNE, keep_rune=cube.KEEP_RUNE, top=cube.TOP_RUNE)
+def test_default_plan_stops_at_hel_and_ist():
+    """Stephen 2026-12-01: Hel and Ist are the stopping runes; Sol, Shael and Dol keep none (all go into Hel)."""
+    counts = {"El": 9, "Thul": 30, "Amn": 30, "Sol": 9, "Shael": 9, "Dol": 9, "Hel": 4, "Io": 20, "Lum": 20, "Mal": 9,
+              "Ist": 3, "Chipped Topaz": 40, "Chipped Amethyst": 40, "Chipped Sapphire": 40, "Chipped Ruby": 40,
+              "Chipped Emerald": 40, "Chipped Diamond": 40, "Flawed Topaz": 40, "Flawed Amethyst": 40, "Topaz": 40,
+              "Amethyst": 40, "Flawed Sapphire": 40, "Flawed Ruby": 40, "Flawed Emerald": 40, "Flawed Diamond": 40}
+    steps = cube.plan(counts, bottom=cube.BOTTOM_RUNE, keep_rune=cube.KEEP_RUNE, top=cube.TOP_RUNE, hold=cube.HOLD)
     used = {k for inputs, _ in steps for k in inputs if k in cube.RUNES}
-    made = {o for _, o in steps if o in cube.RUNES}
     have = final(counts, steps)
-    assert "El" in used and not used & {"Hel", "Io", "Lum"} and not made - set(cube.RUNES[:cube.RUNES.index("Hel") + 1])
+    assert "El" in used and "Io" in used and not used & {"Hel", "Ist", "Gul"}
     assert have["Hel"] > 4 and have["Dol"] < 3 and have["Thul"] >= 5 and have["Amn"] >= 5
+    assert have["Ist"] > 3 and have.get("Gul", 0) == 0
 
 
 def test_gem_short_skips_held_runes():

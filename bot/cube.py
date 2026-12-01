@@ -37,14 +37,14 @@ KEEP = 5
 GEM_KEEP = 0  # recipe gems kept back from rune recipes: none (Stephen 2026-11-09: "runes first, then gems"; at 5,
               # Amn piled up waiting on a 6th Chipped Amethyst)
 STACK_MAX = 99  # a stash stack holds 99 (Stephen 2026-10-31); a result past that stays in the cube and stops cubing
-# Stephen 2026-12-01: everything cubes up to Hel and stops there ("I do want to stop at Hel"; Hel + Town Portal clears
-# a socketed item, his premium rune). Io and up are never made or used (was: up through Ist, 11-17). The runes just
-# below Hel keep none, so they all go on into it (KEEP_RUNE). 11-25 to 12-01 Tal, Ort, Thul, Amn were held for Spirit /
-# Call to Arms rerolls; that's over.
-TOP_RUNE = "Hel"  # the highest rune cubing makes; it and everything above are never inputs
+# Stephen 2026-12-01: Hel and Ist are the stopping runes "for now": El..Dol cube up into Hel, Io..Mal up into Ist, and
+# neither Hel (it clears sockets with a Town Portal scroll, his premium rune) nor Ist and up are ever inputs. The runes
+# just below Hel keep none, so they all go on into it (KEEP_RUNE). 11-25 to 12-01 Tal, Ort, Thul, Amn were held for
+# Spirit / Call to Arms rerolls; that's over.
+TOP_RUNE = "Ist"  # the highest rune cubing makes; Ist and up are never inputs (NEVER_FROM)
 BOTTOM_RUNE = "El"  # the lowest rune cubed (11-25 to 12-01 Ith; 11-21 to 11-25 Amn)
 KEEP_RUNE = {"Sol": 0, "Shael": 0, "Dol": 0}  # per-rune `keep` overrides (the rest keep KEEP)
-HOLD = frozenset()  # runes never used as inputs though below TOP_RUNE (config cube.hold); none now
+HOLD = frozenset({"Hel"})  # never inputs though below TOP_RUNE (config cube.hold)
 NEVER_FROM = "Ist"  # runes from here up are never cube inputs, whatever `top` says (Stephen 2026-11-17)
 TOP_GRADE = "Flawless"  # the highest gem grade cubing makes (Stephen keeps flawless gems: Lo+ upgrades take them)
 

@@ -301,9 +301,8 @@ cube:
   gem_keep: 0                   # rune recipes may use their gem (Chipped Amethyst for Amn...) down to none: runes first, then gems (Stephen 2026-11-09)
   gem_reserve: 10               # gem -> next grade keeps 10 of every gem (color + grade); rune recipes may still use them to 0 (Stephen 2026-11-17)
   bottom_rune: El               # Stephen 2026-12-01: "include everything up to Hel" (11-25 to 12-01 Ith; 11-21 to 11-25 Amn)
-  hold: []                      # 11-25 to 12-01 Tal, Ort, Thul, Amn, Hel were held for Spirit / CTA rerolls
-  top_rune: Hel                 # Stephen 2026-12-01: "I do want to stop at Hel": everything cubes up into Hel, nothing past
-                                # it (Hel clears sockets). Was Ist (11-17)
+  hold: [Hel]                   # Stephen 2026-12-01: Hel and Ist are the stopping runes "for now": El..Dol cube into Hel,
+  top_rune: Ist                 # Io..Mal into Ist; neither is ever an input (11-25 to 12-01 Tal, Ort, Thul, Amn were held)
   keep_rune: {Sol: 0, Shael: 0, Dol: 0}  # the runes just below Hel all go on into it (the rest keep `keep`)
   top_grade: Perfect            # Stephen 2026-11-07: also 3 flawless -> 1 perfect
   max_transmutes: 200

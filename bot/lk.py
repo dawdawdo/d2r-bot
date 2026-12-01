@@ -573,7 +573,10 @@ def loot(bot: Controller, max_picks: int = 10, take_all: bool = False) -> list[s
             what = lab.kind
             if take_all:
                 if lab.kind == "white":
-                    what = white_word(bot.frame, lab) or "white"
+                    # the filter shows no white gear: a white label that's no key / rejuv / gold is a gem or skull
+                    # (all grades, "Show lower gems"; Stephen 2026-12-01: pick up the Countess's gems, chipped too). A
+                    # two-word name ("Flawless" "Diamond") is two labels; the second goes once the first is picked
+                    what = white_word(bot.frame, lab) or "gem"
                     if what in ("key", "rejuv") and not _want_supply(bot, what):
                         continue
             if lab.kind == "white" and not take_all:
@@ -637,7 +640,8 @@ def loot(bot: Controller, max_picks: int = 10, take_all: bool = False) -> list[s
         tried[_sig(lab)] = tried.get(_sig(lab), 0) + 1
         # boss loot: runes and keys (orange) too (Countess 2026-11-30 20:57: "Key of Terror" clicked twice, counted,
         # still on the floor; never in her inventory)
-        free0 = _inv_free(bot) if lab.kind in VERIFY_KINDS or (take_all and lab.kind == "rune") else None
+        free0 = (_inv_free(bot) if lab.kind in VERIFY_KINDS or (take_all and (lab.kind == "rune" or what == "gem"))
+                 else None)
         bot.click(*lab.center)
         bot.wait_still(timeout=3, min_wait=0.5)
         if free0:  # (0 or None: full, or no count: nothing to check against)
