@@ -41,6 +41,9 @@ FIELDS = ["start", "duration_s", "result", "chests", "picked", "error", "task"]
 def one_run(bot: Controller, cfg: dict, mode: str, repair: bool = False, buy_keys: bool = False,
             players: int | None = None, corpse: bool = True, stow: bool = False,
             check_durability: bool = False, tasks=()) -> dict:
+    cols = [t.antidote_cols for t in tasks if getattr(t, "antidote_cols", None) is not None]
+    if cols:  # before the town stop (Akara's restock), not at the task's enter (2026-12-01: the first stop missed it)
+        bot.antidote_cols = max(cols)
     ensure_main_menu(bot)
     create_game(bot, cfg["game"]["difficulty"])
     if mode != "lifecycle":

@@ -26,6 +26,8 @@ class Countess(Task):
     vendor_potions = True  # Akara's healing / mana potions in the belt, drunk in the fight
     min_free = 10
     needs_merc = True
+    antidote_cols = 0  # no poison here: every belt column healing / mana (Andariel's 2 antidote columns left her one
+    #                    healing column all night, 2026-12-01). Set on the bot before each game's town stop (bot/run.py)
 
     @classmethod
     def ready(cls, cfg: dict) -> bool:
@@ -37,8 +39,6 @@ class Countess(Task):
         from ..town import act1_to, act4_to
 
         bot.keep_vendor_potions = True
-        bot.antidote_cols = 0  # no poison here: every belt column healing / mana (Andariel's 2 antidote columns left
-        #                       her one healing column all night, 2026-12-01)
         if not chained:
             act = getattr(bot, "act", 1)
             if act == 1:

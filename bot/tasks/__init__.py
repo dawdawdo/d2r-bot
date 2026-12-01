@@ -22,6 +22,7 @@ class Task:
     act = 3  # the act new games start in; town routes assume it
     enter_wp: str | None = None  # ui point on the Act III waypoint tab where the task starts, if it does
     needs_rejuvs = False  # a dry rejuv stash swaps this task for LK refill runs (bot/supplies.py)
+    antidote_cols: int | None = None  # Act 1 belt columns of antidotes at Akara (None: no opinion; bot/a1town.py)
 
     def __init__(self, cfg: dict) -> None:
         self.cfg = cfg

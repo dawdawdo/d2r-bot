@@ -137,6 +137,7 @@ class Andariel(Task):
     # (potion_stop, Act 3 games) instead of being swapped for LK while the stash is dry
     needs_rejuvs = False
     vendor_potions = True  # its belt holds Ormus healing potions: heal with those in town before hunting for Ormus
+    antidote_cols = 2  # her poison (a1town.ANTIDOTE_COLS); the Countess has 0
     min_free = 10  # free cells to skip the stash (11 when the loot area is empty). 6 lost uniques: 2026-11-23 19:41 and
     # 21:01, three each, picked with 3 / 6 scattered free cells, no room for a 2x3 or 2x4 item: left on the floor
     needs_merc = True  # never fight her without the merc (bot/run.py: the run fails, the next one revives)
@@ -149,9 +150,6 @@ class Andariel(Task):
     def enter(self, bot: Controller, stow: bool = False, chained: bool = False) -> None:
         from ..town import act1_to, act4_to, town_to_wp
 
-        from ..a1town import ANTIDOTE_COLS
-
-        bot.antidote_cols = ANTIDOTE_COLS  # her poison (a session may also run the Countess: 0)
         bot.keep_vendor_potions = True  # drink the bought healing/mana potions in the fight (the tunnels/Pit do too;
         # 2026-11-22 21:11: "belt is empty" with 4 bought potions in the belt, chicken at Andariel's 47 %)
         if not chained:
