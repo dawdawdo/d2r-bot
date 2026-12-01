@@ -9,9 +9,9 @@
             "equipmentRarity": [
                 "rare",
                 "lowQuality",
-                "unique",
-                "set",
                 "magic",
+                "set",
+                "unique",
                 "hiQuality",
                 "normal"
             ]
@@ -38,11 +38,11 @@
                 "r07",
                 "vps",
                 "r02",
-                "r13",
                 "r18",
+                "r13",
                 "r11",
-                "r01",
                 "hp4",
+                "r01",
                 "r03",
                 "r09",
                 "r20",
@@ -81,12 +81,12 @@
                 "glg",
                 "gfy",
                 "gpg",
-                "skl",
                 "gzv",
-                "gfb",
-                "gpy",
-                "gly",
+                "skl",
                 "gpr",
+                "gly",
+                "gpy",
+                "gfb",
                 "gsv",
                 "gcg",
                 "gfg",
@@ -145,8 +145,8 @@
             ],
             "itemCode": [
                 "cm1",
-                "cm3",
-                "cm2"
+                "cm2",
+                "cm3"
             ]
         },
         {
@@ -165,10 +165,10 @@
                 "gpy",
                 "glw",
                 "glg",
-                "gpg",
                 "gpv",
-                "skz",
-                "glr"
+                "gpg",
+                "glr",
+                "skz"
             ]
         },
         {
@@ -182,8 +182,8 @@
                 "gsb",
                 "gfv",
                 "gfw",
-                "gfr",
                 "skf",
+                "gfr",
                 "gfy",
                 "gcb",
                 "gcv",
@@ -445,7 +445,10 @@
                 "normal"
             ],
             "equipmentItemCode": [
+                "7wc",
+                "9wc",
                 "ci3",
+                "crs",
                 "utp"
             ]
         },
@@ -458,7 +461,10 @@
                 "normal"
             ],
             "equipmentItemCode": [
+                "7wc",
+                "9wc",
                 "ci3",
+                "crs",
                 "utp"
             ]
         },

@@ -46,6 +46,11 @@ RUNEWORD_BASES = {
     # Shroud and the other elite body armors (added 11-19 for Enigma / CoH / Fortitude) are off.
     "utp": "Archon Plate",
     "ci3": "Diadem",
+    # 2026-12-01 Stephen: "let's get those bases back on the list": Damon's Spirit in a Crystal Sword (no Dexterity), and
+    # Insight for his merc and Smoked's (Stephen moves Smoked's Insight to Damon's merc for now)
+    "crs": "Crystal Sword",
+    "9wc": "Grim Scythe",
+    "7wc": "Giant Thresher",
 }
 # 2026-11-30 off (Stephen: "remove any bases ... that I don't need to search for anymore"; the Chronicle queue's
 # next base is the Hunter's Bow): Monarch (added back 11-25 for a 35 % FCR Spirit: Blizzaga has one now), Grim Scythe +
