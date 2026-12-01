@@ -237,6 +237,18 @@
             ]
         },
         {
+            "name": "Show magic amulets",
+            "enabled": true,
+            "ruleType": "show",
+            "filterEtherealSocketed": false,
+            "equipmentRarity": [
+                "magic"
+            ],
+            "equipmentCategory": [
+                "amule"
+            ]
+        },
+        {
             "name": "Show target rings (SoJ)",
             "enabled": true,
             "ruleType": "show",

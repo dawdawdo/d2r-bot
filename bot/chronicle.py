@@ -63,6 +63,9 @@ SUPERIOR_BASES = {"ci3"}
 RULE_UNIQUES = "Show Chronicle missing uniques"
 RULE_SETS = "Show Chronicle missing sets"
 RULE_AMULETS = "Show unique amulets"
+# Stephen 2026-12-01: "add magic amulets to the loot filter. I want to try doing a crafted Mara's" (cube: magic amulet +
+# jewel + Ral + perfect amethyst = Caster Amulet). Shown for his own play; the bot still picks only blue "Charm" labels.
+RULE_MAGIC_AMULETS = "Show magic amulets"
 RULE_SET_CATEGORIES = "Show missing set jewelry"  # names over ~32 chars get dropped by the game
 RULE_JEWELS = "Show jewels"
 RULE_RUNES = "Show all runes"
@@ -109,8 +112,8 @@ TARGET_SETS = {
 # Removed on regenerating. Gems: "Show flawless and perfect gems" (his) plus "Show lower gems" (2026-11-07,
 # for cube recipes) are kept as they are; these old names showed the lower grades.
 OLD_NAMES = {"Show Chronicle missing set jewelry", "Show all other gems", "Show all Gems", "Show Pul and higher runes"}
-GENERATED = {RULE_UNIQUES, RULE_SETS, RULE_AMULETS, RULE_SET_CATEGORIES, RULE_JEWELS, RULE_RUNES, RULE_BASES,
-             RULE_SOCKETED_BASES, RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES, RULE_TARGETS,
+GENERATED = {RULE_UNIQUES, RULE_SETS, RULE_AMULETS, RULE_MAGIC_AMULETS, RULE_SET_CATEGORIES, RULE_JEWELS, RULE_RUNES,
+             RULE_BASES, RULE_SOCKETED_BASES, RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES, RULE_TARGETS,
              RULE_TARGET_RINGS, RULE_TARGET_SETS, RULE_HIDE_CAPPED, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS} | OLD_NAMES
 
 
@@ -195,6 +198,7 @@ def build_filter(old: dict, unique_codes: set[str], set_codes: set[str], rw_code
     # equipmentItemCode). Both keys, as his fixed charm rule has
     new = [_show(RULE_JEWELS, equipmentItemCode=["jew"], itemCode=["jew"]),  # Rainbow Facet, rainbow jewels
            _show(RULE_AMULETS, equipmentRarity=["unique"], equipmentCategory=["amule"]),  # Mara's, Highlord's, Atma's
+           _show(RULE_MAGIC_AMULETS, equipmentRarity=["magic"], equipmentCategory=["amule"]),  # crafting bases
            _show(RULE_TARGET_RINGS, equipmentRarity=["unique"], equipmentCategory=["rings"])]  # SoJ, BK, Raven Frost
     new += _code_rule(RULE_TARGETS, "unique", set(TARGET_UNIQUES)) + _code_rule(RULE_TARGET_SETS, "set", set(TARGET_SETS))
     if cats := sorted(CATEGORY_OF[c] for c in set_codes & set(CATEGORY_OF)):

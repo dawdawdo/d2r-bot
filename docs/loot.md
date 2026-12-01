@@ -33,6 +33,7 @@ To verify on the next D2R start: the game accepts rules that combine itemCode wi
 | Show Tal Rasha Lidless Eye | set `oba` |
 | Show rejuvenation potions and keys | rvs, rvl, key (picked only when the belt / key stack needs them). The game drops this rule when it rewrites the file (seen twice); harmless, nothing hides them |
 | Show charms (added 2026-10-31, Stephen) | Small and grand charms, any rarity. Charms and jewels count as gear: the rule needs `equipmentItemCode` (ticked in the game's editor); the itemCode-only version showed nothing until Stephen fixed it 2026-11-26. Blue labels are picked only if they say "Charm" (`word_charm.png`); the stowaway sends items whose tooltip says "Charm" to Blizzaga's personal tab, the rest to shared page 1. 2026-10-31: "Eligible for Chronicle" items get past the hide rules (a magic Amulet, a unique Large Axe), so color alone isn't enough |
+| Show magic amulets (added 2026-12-01, Stephen: "I want to try doing a crafted Mara's") | any magic amulet, for the Caster Amulet craft (magic amulet + jewel + Ral + perfect amethyst). For Stephen's play: the bot skips blue labels that don't say "Charm". +2 class skills needs crafted ilvl 90 = floor(clvl/2 + amulet ilvl/2); the Countess drops ilvl 82 (Tower Cellar 5 Hell is 79, +3), too low even for ThroatCutter (94) |
 | Hidden | all gear, El–Amn (r01–r13), gold, potions, scrolls, ammo, gems, skulls |
 
 Picked items are stashed by the stowaway at the stash stop; stashed runes are logged by name in
