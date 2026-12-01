@@ -452,6 +452,17 @@ class CountessFight(_fight_base()):
             self.say(f"search stop {i}: {'monster ' + str(hit[0]) if hit else 'nothing'}, hop {'blocked' if k else 'moved'}")
         return False
 
+    def back_to_her(self, max_hops: int = 3) -> None:
+        """Hop back to where she was last seen (her_world) before looting a fight that didn't see her die."""
+        her = getattr(self, "her_world", None)
+        for _ in range(max_hops if her is not None else 0):
+            v = her - self.offset
+            n = float(np.hypot(*v))
+            if n < 120:
+                break
+            self.hop(*(v / n * min(n, 380)))
+        self.last = None  # loot() would hop again to a stale screen point
+
     def toward_throne(self) -> None:
         """Nothing new in view: the next hop along the survey path (turning when blocked); past its end, toward the
         last monster seen, else west."""
@@ -503,7 +514,10 @@ def fight(bot, limit: float = 120) -> dict:
     log.info("the Countess %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
     if not dead:
         bot.save_failure("countess_not_killed")
-        if f.last is not None and f.life < 0.6:
+        if getattr(f, "her_world", None) is not None:
+            # seen but not seen dying: the Blizzards and the merc often finish her out of view (Stephen 2026-11-30
+            # 21:11: "she killed the countess, but never pressed alt"; last read 0.77, no loot step at all)
+            f.back_to_her()
             return {"countess": 0, "picked": f.loot()}
         return {"countess": 0, "picked": []}
     return {"countess": 1, "picked": f.loot()}

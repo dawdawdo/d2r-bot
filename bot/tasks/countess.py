@@ -75,7 +75,7 @@ class Countess(Task):
         saved = dict(safety)
         safety.update(ccfg.get("safety", {}))
         try:
-            return fight(bot, limit=ccfg.get("fight_s", 150))
+            return fight(bot, limit=ccfg.get("fight_s", 210))  # 150: the search alone takes 60-90 s
         finally:
             safety.clear()
             safety.update(saved)
