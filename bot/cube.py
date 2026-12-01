@@ -37,23 +37,28 @@ KEEP = 5
 GEM_KEEP = 0  # recipe gems kept back from rune recipes: none (Stephen 2026-11-09: "runes first, then gems"; at 5,
               # Amn piled up waiting on a 6th Chipped Amethyst)
 STACK_MAX = 99  # a stash stack holds 99 (Stephen 2026-10-31); a result past that stays in the cube and stops cubing
-TOP_RUNE = "Ist"  # the highest rune cubing makes (Stephen 2026-11-17: up through Ist; was Fal)
-BOTTOM_RUNE = "Ith"  # the lowest rune cubed (2026-11-25: Ith, for Tal; 11-21 to 11-25 it was Amn, El-Thul off)
-# Stephen 2026-11-25: stockpile Tal, Ort and especially Hel (Spirit / Call to Arms rerolls: Hel + Town Portal clears a
-# runeword), keep Thul and Amn too. Held runes are never cube inputs; the runes below each one cube up into it
-# (Ith -> Tal, Ral -> Ort, Sol -> Shael -> Dol -> Hel). The default for the bot (config cube.hold); plan() holds none.
-HOLD = frozenset({"Tal", "Ort", "Thul", "Amn", "Hel"})
+# Stephen 2026-12-01: everything cubes up to Hel and stops there ("I do want to stop at Hel"; Hel + Town Portal clears
+# a socketed item, his premium rune). Io and up are never made or used (was: up through Ist, 11-17). The runes just
+# below Hel keep none, so they all go on into it (KEEP_RUNE). 11-25 to 12-01 Tal, Ort, Thul, Amn were held for Spirit /
+# Call to Arms rerolls; that's over.
+TOP_RUNE = "Hel"  # the highest rune cubing makes; it and everything above are never inputs
+BOTTOM_RUNE = "El"  # the lowest rune cubed (11-25 to 12-01 Ith; 11-21 to 11-25 Amn)
+KEEP_RUNE = {"Sol": 0, "Shael": 0, "Dol": 0}  # per-rune `keep` overrides (the rest keep KEEP)
+HOLD = frozenset()  # runes never used as inputs though below TOP_RUNE (config cube.hold); none now
 NEVER_FROM = "Ist"  # runes from here up are never cube inputs, whatever `top` says (Stephen 2026-11-17)
 TOP_GRADE = "Flawless"  # the highest gem grade cubing makes (Stephen keeps flawless gems: Lo+ upgrades take them)
 
 
 def plan(counts: dict[str, int], keep: int = KEEP, top: str = TOP_RUNE,
          top_grade: str = TOP_GRADE, stack_max: int = STACK_MAX, gem_keep: int = GEM_KEEP,
-         reserve: int = GEM_RESERVE, bottom: str = "El", hold=frozenset()) -> list[tuple[dict[str, int], str]]:
+         reserve: int = GEM_RESERVE, bottom: str = "El", hold=frozenset(),
+         keep_rune: dict[str, int] | None = None) -> list[tuple[dict[str, int], str]]:
     """Transmutes in order, each ({input: n}, output). `counts` names runes and gems as in RUNES / gem();
     missing names count 0. Runes first, bottom up, so what one step makes feeds the next; gems after, with
     whatever the runes left, each keeping `reserve` (runes keep `keep`); repeated until nothing changes.
-    Runes in `hold` are never inputs (they pile up; the rune below still cubes into them)."""
+    Runes in `hold` are never inputs (they pile up; the rune below still cubes into them). `keep_rune`: per-rune
+    overrides of `keep`."""
+    kr = keep_rune or {}
     have = dict(counts)
     steps: list[tuple[dict[str, int], str]] = []
 
@@ -76,7 +81,7 @@ def plan(counts: dict[str, int], keep: int = KEEP, top: str = TOP_RUNE,
                 continue
             g = RUNE_GEM.get(rune)
             k = RUNES_IN.get(rune, 3)
-            while n(rune) - k >= keep and (g is None or n(g) - 1 >= gem_keep) and n(nxt) < stack_max:
+            while n(rune) - k >= kr.get(rune, keep) and (g is None or n(g) - 1 >= gem_keep) and n(nxt) < stack_max:
                 do({rune: k, g: 1} if g else {rune: k}, nxt)
         for ladder in GEM_LADDERS:
             for low, high in zip(ladder[:grades], ladder[1:grades]):
@@ -87,7 +92,7 @@ def plan(counts: dict[str, int], keep: int = KEEP, top: str = TOP_RUNE,
 
 
 def gem_short(counts: dict[str, int], steps, keep: int = KEEP, top: str = TOP_RUNE,
-              gem_keep: int = GEM_KEEP, hold=frozenset()) -> dict[str, tuple]:
+              gem_keep: int = GEM_KEEP, hold=frozenset(), keep_rune: dict[str, int] | None = None) -> dict[str, tuple]:
     """Runes the plan leaves with enough to cube but too few of their recipe gem: {rune: (runes, gem, gems)}.
     (2026-11-09 Stephen: "a lot of Amn not being cubed": Amn takes a Chipped Amethyst, kept at `keep`.)"""
     have = Counter(counts)
@@ -99,6 +104,6 @@ def gem_short(counts: dict[str, int], steps, keep: int = KEEP, top: str = TOP_RU
         if rune in hold:
             continue
         g = RUNE_GEM.get(rune)
-        if g and have[rune] - RUNES_IN.get(rune, 3) >= keep and have[g] - 1 < gem_keep:
+        if g and have[rune] - RUNES_IN.get(rune, 3) >= (keep_rune or {}).get(rune, keep) and have[g] - 1 < gem_keep:
             out[rune] = (have[rune], g, have[g])
     return out
