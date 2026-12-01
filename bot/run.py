@@ -198,6 +198,8 @@ def inventory_baseline(cfg: dict, items: list) -> list | None:
     # Carry the baseline only if the inventory is exactly as the last bot session left it in the save; any
     # difference (he played, even for 5 minutes; a probe tool's game; an unreadable save) -> protect everything.
     end = st.get("inventory_at_end")
+    if end is not None:  # potions come and go and are never his (protect_own_items)
+        end = [i for i in end if i[0] not in POTION_CODES]
     touched = end is None or sorted(map(tuple, end)) != sorted(map(tuple, items))
     if base is None or gap > BASELINE_GAP_S or touched:
         state.save({**st, "inventory_baseline": [list(i) for i in items]})
@@ -219,6 +221,9 @@ def inventory_now(cfg: dict) -> list | None:
         return None
 
 
+POTION_CODES = {f"{k}{n}" for k in ("hp", "mp") for n in range(1, 6)} | {"rvs", "rvl", "yps", "vps", "wms"}
+
+
 def protect_own_items(cfg: dict, items: list) -> None:
     """Protect exactly what the session-start save's inventory holds of Stephen's (all but her working key stack):
     he rearranges when he plays (2026-11-21). `inventory.protected` cells that hold nothing of his are freed, since the
@@ -231,6 +236,11 @@ def protect_own_items(cfg: dict, items: list) -> None:
 
     prot = cfg["inventory"]["protected"]
     cells = protected_cells(prot)
+    # potions are never his (2026-12-01, Stephen: "use or ditch those ... this seems to happen every time"): old belt
+    # potions a corpse pickup put in the inventory, or leftover buys, were protected at the next session start and then
+    # never drunk or stashed (16 in her inventory). Unprotected, the Akara restock moves them into the belt and the
+    # stash stop drinks healing / mana / antidotes and stashes rejuvs (Materials tab).
+    items = [i for i in items if i[0] not in POTION_CODES]
     base = inventory_baseline(cfg, items)
     if base is not None:
         loot = [i for i in items if tuple(i) not in set(base)]

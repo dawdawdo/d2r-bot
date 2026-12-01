@@ -124,3 +124,9 @@ def test_inventory_antidotes_are_potions_to_drink():
     assert potion_kind(f, 1, 2) == "antidote" and potion_kind(f, 2, 2) == "antidote"
     assert potion_kind(f, 3, 2) is None  # a topaz
 
+
+
+def test_a_task_without_antidotes_gets_no_antidote_columns():
+    """The Countess (2026-12-01): antidote_cols 0, so empty columns all go to healing and mana."""
+    assert a1town._antidote_cols([None, None, None, None], 0) == 0
+    assert a1town._antidote_cols([None, None, None, None], 2) == 2

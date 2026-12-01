@@ -149,6 +149,9 @@ class Andariel(Task):
     def enter(self, bot: Controller, stow: bool = False, chained: bool = False) -> None:
         from ..town import act1_to, act4_to, town_to_wp
 
+        from ..a1town import ANTIDOTE_COLS
+
+        bot.antidote_cols = ANTIDOTE_COLS  # her poison (a session may also run the Countess: 0)
         bot.keep_vendor_potions = True  # drink the bought healing/mana potions in the fight (the tunnels/Pit do too;
         # 2026-11-22 21:11: "belt is empty" with 4 bought potions in the belt, chicken at Andariel's 47 %)
         if not chained:

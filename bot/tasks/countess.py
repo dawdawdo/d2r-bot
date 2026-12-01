@@ -37,6 +37,8 @@ class Countess(Task):
         from ..town import act1_to, act4_to
 
         bot.keep_vendor_potions = True
+        bot.antidote_cols = 0  # no poison here: every belt column healing / mana (Andariel's 2 antidote columns left
+        #                       her one healing column all night, 2026-12-01)
         if not chained:
             act = getattr(bot, "act", 1)
             if act == 1:

@@ -212,3 +212,32 @@ def test_session_start_records_his_items_for_the_watch(monkeypatch):
     cfg = {"inventory": {"protected": []}}
     protect_own_items(cfg, [("box", 8, 2), ("tbk", 9, 0), ("key", 3, 2), ("key", 4, 3)])
     assert cfg["inventory"]["own_items"] == [["box", 8, 2], ["tbk", 9, 0]]
+
+
+def test_session_start_never_protects_potions(monkeypatch, tmp_path):
+    """2026-12-01: 16 potions (old belt potions from corpse pickups, leftover buys) were protected as Stephen's at each
+    session start and never drunk or stashed; her inventory sat at 2-3 free cells."""
+    from bot import state
+    from bot.run import protect_own_items
+    from bot.vision.inventory import protected_cells
+    monkeypatch.setattr(state, "load", lambda: {})
+    monkeypatch.setattr(state, "save", lambda d: None)
+    cfg = {"inventory": {"protected": []}}
+    items = [("cm3", 5, 0), ("hp5", 3, 0), ("mp5", 2, 2), ("rvl", 2, 3), ("rvs", 2, 0), ("yps", 4, 3)]
+    protect_own_items(cfg, items)
+    cells = protected_cells(cfg["inventory"]["protected"])
+    assert (5, 0) in cells
+    assert not {(3, 0), (2, 2), (2, 3), (2, 0), (4, 3)} & cells
+    assert all(code == "cm3" for code, _, _ in cfg["inventory"]["own_items"])
+
+
+def test_baseline_carries_over_when_only_potions_changed(monkeypatch):
+    """The session-end record includes potions; they mustn't make every restart look like Stephen played."""
+    import time
+    from bot import state
+    from bot.run import inventory_baseline
+    st = {"session_ended_at": time.time() - 60, "inventory_baseline": [["cm3", 5, 0]],
+          "inventory_at_end": [["cm3", 5, 0], ["hp5", 3, 0]]}
+    monkeypatch.setattr(state, "load", lambda: st)
+    monkeypatch.setattr(state, "save", lambda d: None)
+    assert inventory_baseline({}, [("cm3", 5, 0)]) == [("cm3", 5, 0)]

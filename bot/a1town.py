@@ -313,6 +313,7 @@ NEAR = 350          # close enough: a click on an NPC or the stash walks her the
 STASH_UP = 10       # the chest's body above the spot its label marks
 AKARA = {"healing_potion": (395, 337), "mana_potion": (395, 375), "antidote": (395, 148)}  # Misc tab (2026-11-23)
 ANTIDOTE_COLS = 2   # belt columns of antidotes for Andariel's poison (Stephen 2026-11-23); 1 healing + 1 mana left
+                    # Per task: bot.antidote_cols (the Countess: 0, she doesn't poison; see antidote_cols())
 INV0, INV_P = (867.0, 350.0), 37.8  # inventory grid (bot/vision/inventory.py)
 LINE_PITCH = 24     # NPC menu lines (Kashya, Akara 2026-11-23)
 RESURRECT_W = 72    # px: RESURRECT (9 letters) is the menu's widest line; CANCEL ~58
@@ -408,6 +409,36 @@ def revive_merc_a1(bot: Controller) -> bool:
     return resurrect_result(bot, "Kashya")
 
 
+def antidote_cols(bot: Controller) -> int:
+    """Belt columns of antidotes this task wants: Andariel ANTIDOTE_COLS, the Countess 0 (2026-12-01: her task
+    inherited Andariel's two antidote columns, leaving one healing column; overnight she fought with 1 healing potion)."""
+    return getattr(bot, "antidote_cols", ANTIDOTE_COLS)
+
+
+def _drink_belt_antidotes(bot: Controller) -> None:
+    """A task without antidotes: drink any antidote columns out of the belt (belt keys don't work in a trade window) so
+    the restock fills them with healing and mana."""
+    from .vision.orbs import belt_kinds
+
+    if antidote_cols(bot) > 0:
+        return
+    keys = bot.cfg["hotkeys"]["potions"]
+
+    def kinds():
+        return belt_kinds(bot.capture.grab(), bot.cfg["vision"]["belt"])
+
+    k = kinds()
+    cols = [i for i, x in enumerate(k) if x == "antidote"]
+    for i in cols:
+        for _ in range(6):
+            if kinds()[i] != "antidote":
+                break
+            bot.press(keys[i])
+            bot.kill.sleep(0.6)
+    if cols:
+        log.info("drank the antidote column(s) %s (this task has none): belt %s", cols, kinds())
+
+
 def _spare_mana_to_antidotes(bot: Controller) -> None:
     """A second antidote column from a spare mana column (the shield seldom needs them): drink it empty before the
     trade (belt keys do nothing with the trade window up). 14:36: one column (4) ran out after the stairs dose and two
@@ -420,7 +451,7 @@ def _spare_mana_to_antidotes(bot: Controller) -> None:
         return belt_kinds(bot.capture.grab(), bot.cfg["vision"]["belt"])
 
     k = kinds()
-    if not (k.count("antidote") < ANTIDOTE_COLS and k.count("mp") >= 2 and None not in k):
+    if not (k.count("antidote") < antidote_cols(bot) and k.count("mp") >= 2 and None not in k):
         return
     i = len(k) - 1 - k[::-1].index("mp")  # the rightmost mana column
     for _ in range(6):
@@ -434,6 +465,7 @@ def _spare_mana_to_antidotes(bot: Controller) -> None:
 def akara_stop(bot: Controller, buy: bool) -> bool:
     """Akara: talking heals; with `buy`, Trade and potions into the belt (healing + mana, like the Ormus stop)."""
     if buy:
+        _drink_belt_antidotes(bot)
         _spare_mana_to_antidotes(bot)
 
     off = walk_to(bot, "akara", near=NEAR)
@@ -464,12 +496,12 @@ def akara_stop(bot: Controller, buy: bool) -> bool:
     return False
 
 
-def _antidote_cols(kinds: list) -> int:
+def _antidote_cols(kinds: list, want: int = ANTIDOTE_COLS) -> int:
     """Empty belt columns to fill with antidotes: up to ANTIDOTE_COLS, never at the cost of the last healing or mana
     column (11:23 2026-11-23: the emptied healing column became antidotes and left her with none); the mixed buy
     after this fills the reserved ones."""
     reserve = (0 if any(k in ("hp", "rejuv") for k in kinds) else 1) + (0 if "mp" in kinds else 1)
-    return max(0, min(ANTIDOTE_COLS - kinds.count("antidote"), kinds.count(None) - reserve))
+    return max(0, min(want - kinds.count("antidote"), kinds.count(None) - reserve))
 
 
 def buy_antidotes(bot: Controller) -> int:
@@ -480,7 +512,7 @@ def buy_antidotes(bot: Controller) -> int:
     from .vision.inventory import protected_cells, scan as inv_scan
     from .vision.orbs import belt_kinds
 
-    cols = _antidote_cols(belt_kinds(bot.capture.grab(), bot.cfg["vision"]["belt"]))
+    cols = _antidote_cols(belt_kinds(bot.capture.grab(), bot.cfg["vision"]["belt"]), antidote_cols(bot))
     if cols <= 0:
         return 0
     key_tpl = cv2.imread(str(TEMPLATES / "inv_key.png"))
@@ -561,6 +593,45 @@ def _buy(bot: Controller, kind: str, n: int, until_spill: bool = False) -> int:
     return n
 
 
+def _inventory_potions_to_belt(bot: Controller) -> int:
+    """With a trade window open: shift+click the healing then mana potions in her unprotected inventory cells into the
+    belt (a column of that kind with room, else the leftmost empty one) before buying any. 2026-12-01: 16 potions sat
+    in her inventory (old belt potions from corpse pickups, leftover buys) while the belt held one healing potion.
+    What doesn't fit stays and is drunk after the restock (drink_inventory_potions). A shift+click on anything else
+    would pick it up, so only cells the save ALSO lists as that potion are clicked: Akara comes at the start of a
+    game, before any loot, so the save (written by the last save & exit) is the inventory as it is now."""
+    from .charms import read_save
+    from .mf import inventory_items
+    from .vision.inventory import cell_center, potion_kind, protected_cells
+
+    try:
+        saved = {(c, r): code for code, c, r in inventory_items(read_save(bot.cfg))}
+    except Exception as e:  # noqa: BLE001  no save, no moves (the leftovers get drunk instead)
+        log.warning("inventory potions not moved to the belt: save not read (%s)", e)
+        return 0
+    kind_of = lambda code: "hp" if code[:2] == "hp" else "mp" if code[:2] == "mp" else "antidote" if code == "yps" else None
+    bot.input.move(640, 600)
+    bot.kill.sleep(0.6)
+    f = bot.capture.grab()
+    prot = protected_cells(bot.cfg["inventory"]["protected"])
+    cells = [(c, r) for c in range(10) for r in range(4) if (c, r) not in prot and (c, r) in saved]
+    kinds = {cr: potion_kind(f, *cr) for cr in cells}
+    want = ("hp", "mp") + (("antidote",) if antidote_cols(bot) else ())
+    moved = 0
+    for kind in want:
+        for c, r in [cr for cr in cells if kinds[cr] == kind and kind_of(saved[cr]) == kind]:
+            bot.input.key_down("shift")
+            bot.kill.sleep(0.05)
+            bot.click(*cell_center(c, r))
+            bot.kill.sleep(0.05)
+            bot.input.key_up("shift")
+            bot.kill.sleep(0.4)
+            moved += 1
+    if moved:
+        log.info("Akara: %d inventory potion(s) shift-clicked toward the belt", moved)
+    return moved
+
+
 def restock_at_akara(bot: Controller) -> bool:
     """With Akara's trade open: the belt as 1+ healing, 1+ mana and up to ANTIDOTE_COLS antidote columns.
     Empty columns get exactly 4 of their kind (healing first, then mana, then antidotes), so nothing overflows into
@@ -572,6 +643,7 @@ def restock_at_akara(bot: Controller) -> bool:
     def kinds():
         return belt_kinds(bot.capture.grab(), bot.cfg["vision"]["belt"])
 
+    _inventory_potions_to_belt(bot)
     k = kinds()
     if not any(x in ("hp", "rejuv") for x in k) and None in k:
         _buy(bot, "healing_potion", 4)
@@ -663,6 +735,10 @@ def town_stop(bot: Controller, cfg: dict, repair: bool = False, stow: bool = Fal
     used = getattr(bot, "potions_used", 0)
     belt = empty_columns(bot) >= 1 or used >= RESTOCK_AFTER  # 16:49: a fight began on a half-used belt (only the
     # bottom row shows) and ran dry: no healing, no antidote; her death burst then chickened her with the loot down
+    if not belt and antidote_cols(bot) == 0:  # antidotes in a task without them (the Countess): swap them out
+        from .vision.orbs import belt_kinds
+
+        belt = "antidote" in belt_kinds(bot.capture.grab(), cfg["vision"]["belt"])
     if hp_low or belt:
         log.info("Act 1: Akara (%s)", ", ".join(w for w, on in (("heal", hp_low), ("potions", belt)) if on))
         walked = True
