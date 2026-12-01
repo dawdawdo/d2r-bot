@@ -518,6 +518,12 @@ def fight(bot, limit: float = 120) -> dict:
             # seen but not seen dying: the Blizzards and the merc often finish her out of view (Stephen 2026-11-30
             # 21:11: "she killed the countess, but never pressed alt"; last read 0.77, no loot step at all)
             f.back_to_her()
-            return {"countess": 0, "picked": f.loot()}
+            picked = f.loot()
+            if "rune" in picked:
+                # her Hell drop always has a rune (TC "Countess (H)"): one at her last spot = she died out of view
+                # (Stephen watched 21:11's "miss": "she did kill the countess")
+                log.info("the Countess died out of view: a rune where she was last seen")
+                return {"countess": 1, "picked": picked}
+            return {"countess": 0, "picked": picked}
         return {"countess": 0, "picked": []}
     return {"countess": 1, "picked": f.loot()}
