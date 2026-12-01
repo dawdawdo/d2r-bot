@@ -185,8 +185,10 @@ chars = []; snap = 0
 for f in sorted(glob.glob('saves/*.json')):
   b = os.path.basename(f)
   if b in ('stash.json', 'char.json'): continue
-  ch = json.load(open(f)).get('character', {})
-  chars.append(dict(n=b[:-5], c=ch.get('class', ''), lv=ch.get('level', 0), ws=int(ch.get('weapon_switch') or 0)))  # ws 1 = set II up
+  sv = json.load(open(f)); ch = sv.get('character', {})
+  st = {s.get('id'): s.get('value', 0) for s in sv.get('stats') or [] if isinstance(s, dict)}  # 4 = unspent stat points, 5 = skill
+  chars.append(dict(n=b[:-5], c=ch.get('class', ''), lv=ch.get('level', 0), ws=int(ch.get('weapon_switch') or 0),  # ws 1 = set II up
+                    sp=int(st.get(5) or 0), ap=int(st.get(4) or 0)))
   snap = max(snap, ch.get('last_save_time') or 0)
 old.update(items=items, minor=minor, runes=runes, gems=gems, mats=mats, chars=chars, snap=snap * 1000)
 old['farm']['Stone of Jordan'] = ['+1 to all skills', 'Adds 1-12 lightning damage', '+20 to mana', 'Increase max mana 25%']

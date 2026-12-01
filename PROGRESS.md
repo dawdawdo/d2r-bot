@@ -1,7 +1,9 @@
 # Progress
 
-**Current milestone (2026-12-01 08:20):** Countess task (Blizzaga, Terror keys, players 1); bot STOPPED for Stephen's play since 08:14; Summoner next. Before: Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
+**Current milestone (2026-12-01 12:10):** Countess task (Blizzaga, Terror keys, players 1) RUNNING again since 11:57 (GOAL: 9 Keys of Terror, have 2); Summoner next. Before: Andariel farming in the MF set (222 %), ~80 % kills, ~2.5-min runs; Andariel overnight 65-68 % kills, ~10 kills/h, 0 deaths (see 2026-11-24 07:15). Mephisto is a real task now (branch `tasks`): `python -m bot.run --mode chests --tasks meph`
 (or lk,meph). Phase 1 (LK) done: M0–M6 met. Proposed bar for v1.0: 100+ runs untouched.
+
+**2026-12-01 12:10: RESUMED.** Stephen done on Singularity, D2R closed (Damon saved 11:55, no new sync conflicts). Filter installed (crs/9wc/7wc live). `--start countess` 11:57: run 1 ok, run 2 'Countess not killed' again (the open miss issue). armory/gen.py: `chars` now carry `sp`/`ap` (unspent skill/stat points; stats 5/4) for the site's Damon step 'Spend new points'. Site plan for Damon updated after his fire respec (convergentblue 9070b24): Spirit vs Bloodpact (same 12-frame cast; Warlock FCR 30/48/75/125), fight order (Apocalypse 1.8 s cd, Flame Wave 0.6 s), Arachnid for 48 %, level-85 zones with no fire-immune monster types (Stony Tomb, Mausoleum, Kurast Sewers, Swampy Pit, Maggot Lair 3; from levels.txt + monstats.txt).
 
 **2026-12-01 10:55: FILTER INSTALL PENDING (Stephen playing).** Runeword bases back on (Stephen): Crystal Sword (crs, Damon's Spirit), Grim Scythe (9wc) and Giant Thresher (7wc) (Insight for Damon's merc, which takes Smoked's Insight for now). Repo filter regenerated (only the two base rules changed; backup filter-repo-20261201-105300). When D2R is closed on BOTH machines: `python tools/chronicle_filter.py --install`, then resume Countess.
 
