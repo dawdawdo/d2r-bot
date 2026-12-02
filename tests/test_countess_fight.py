@@ -83,3 +83,22 @@ def test_seeing_her_again_restarts_the_ring_from_her_new_spot():
         AndyFight.find = orig
     assert f.ring_i == -1
     assert f.her_world.tolist() == [700 - countess.CENTER[0], 300 - countess.CENTER[1]]
+
+
+def test_a_rune_label_anywhere_on_screen_mid_search_is_picked_and_ends_the_fight():
+    f = _fight(1)  # one empty sweep: no look at her spot due yet
+    f.last = (300, 200)
+    f.rune_in_view = lambda: True
+    f.loot = lambda: (f.calls.append(("loot", f.last)), ["rune"])[1]
+    with pytest.raises(countess.DiedOutOfView):
+        f.toward_throne()
+    assert f.calls == [("loot", None)]  # picked where it shows, not after a hop to her old screen point
+
+
+def test_a_rune_label_that_wont_pick_up_does_not_stop_every_sweep():
+    f = _fight(1)
+    f.rune_in_view = lambda: True
+    f.loot = lambda: (f.calls.append("loot"), [])[1]
+    f.toward_throne()
+    f.toward_throne()  # within RUNE_LOOK_EVERY: the search goes on
+    assert f.calls == ["loot", "hop"]

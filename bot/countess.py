@@ -421,6 +421,9 @@ def _fight_base():
 
 LOOK_AFTER = 3     # empty sweeps in a row (~5 s each) -> look for her drop where she was
 LOOK_EVERY = 30.0  # s between such looks
+RUNE_LOOK_EVERY = 15.0  # s between pickups for a rune label seen anywhere on screen mid-search (one that can't be
+# picked up mustn't stop the search every sweep). 2026-12-01 20:07 run 3: she died off her spot; her drop (Tal, Amn,
+# 2105 gold) showed at the screen's edge from a ring point, and the looks at her spot never saw it.
 # At her last spot with nothing in view: hop round it (screen px from the spot; y squashed like the iso view), the
 # inner ring about one ring sweep (RING 420) out, then a wider one. 2026-12-01 19:26 runs 1 and 3: with no next step
 # there the fight hopped to a stale minion point (or 300 px west) and straight back, 2+ min each, until the clock ran out.
@@ -564,6 +567,17 @@ class CountessFight(_fight_base()):
             self.say(f"search stop {i}: {'monster ' + str(hit[0]) if hit else 'nothing'}, hop {'blocked' if k else 'moved'}")
         return False
 
+    def rune_in_view(self) -> bool:
+        """A rune label anywhere on screen (the labels are on once a loot in this game has decided the Alt toggle)."""
+        bot = getattr(self, "bot", None)
+        if bot is None or not getattr(bot, "_labels_known", False):
+            return False
+        from .vision.labels import find_labels
+
+        cfg = bot.cfg
+        ignore = [*cfg["vision"]["label_ignore"], [300, 0, 680, 95]]  # + a hovered monster's name bar
+        return bool(find_labels(bot.capture.grab(), {"rune": cfg["vision"]["labels"]["rune"]}, ignore=ignore))
+
     def back_to_her(self, max_hops: int = 3) -> None:
         """Hop back to where she was last seen (her_world) before looting a fight that didn't see her die."""
         her = getattr(self, "her_world", None)
@@ -579,6 +593,16 @@ class CountessFight(_fight_base()):
         """Nothing new in view: the next hop along the survey path (turning when blocked); past its end, toward the
         last monster seen, else west."""
         her = getattr(self, "her_world", None)
+        if (getattr(self, "empty_streak", 0) >= 1 and time.time() - getattr(self, "rune_look_at", 0.0) >= RUNE_LOOK_EVERY
+                and self.rune_in_view()):
+            self.rune_look_at = time.time()
+            self.say("a rune label in view and nothing alive: her drop?")
+            self.last = None  # loot() would hop to her last screen point first, away from the label
+            picked = self.loot()
+            self.picked_early = getattr(self, "picked_early", []) + picked
+            if "rune" in picked:
+                raise DiedOutOfView(self.picked_early)
+            return
         if (her is not None and getattr(self, "empty_streak", 0) >= LOOK_AFTER
                 and time.time() - getattr(self, "looked_at", 0.0) >= LOOK_EVERY):
             # nothing alive in view for a while: her drop where she was = she's dead (her Hell drop always has a rune)
