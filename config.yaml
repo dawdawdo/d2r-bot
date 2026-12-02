@@ -212,6 +212,7 @@ ui:
   wp_tab_act4: [292, 90]
   wp_tab_act2: [156, 90]       # tools/visit_act.py TAB_X (68 px apart)
   wp_lost_city: [190, 362]     # Act II tab, 6th entry (verified 2026-11-13)
+  wp_arcane_sanctuary: [190, 458]  # Act II tab, 8th entry (pitch 48 from Lost City; to verify live): the Summoner
   wp_tab_act1: [88, 90]
   wp_black_marsh: [190, 314]   # Act I tab, 5th entry (same pitch as the other tabs): next to Tamoe Highland (the Pit)
   wp_outer_cloister: [190, 362]  # Act I tab, 6th entry: Monastery Gate -> Tamoe Highland the other way

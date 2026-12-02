@@ -1802,7 +1802,8 @@ def town_to_lower_kurast(bot: Controller, arrived_check=None, stow: bool = False
     town_to_wp(bot, "wp_lower_kurast", "area_lower_kurast.png", arrived_check, stow)
 
 
-WP_TAB = {"wp_lost_city": "wp_tab_act2", "wp_black_marsh": "wp_tab_act1", "wp_outer_cloister": "wp_tab_act1",
+WP_TAB = {"wp_lost_city": "wp_tab_act2", "wp_arcane_sanctuary": "wp_tab_act2", "wp_black_marsh": "wp_tab_act1",
+          "wp_outer_cloister": "wp_tab_act1",
           "wp_catacombs_2": "wp_tab_act1", "wp_worldstone_2": "wp_tab_act5"}  # ui points not on the Act III tab -> their tab
 
 
@@ -2182,6 +2183,13 @@ def act4_to(bot: Controller, dest: str, arrived_check=None, area: str | None = "
         bot.save_failure(f"not_at_{dest}")
         raise BotError(f"waypoint {dest}: arrived somewhere else")
     log.info("arrived at %s from Act 4 (HP %.0f%% MP %.0f%%)", dest, bot.hp or 0, bot.mp or 0)
+
+
+def act2_to_act1(bot: Controller) -> None:
+    """Lut Gholein spawn -> walk to its waypoint (as leave_act2) -> the Rogue Encampment (first entry of the Act I tab).
+    Summoner games end in the Arcane Sanctuary (2026-12-01); Act 1 tasks use the Rogue Encampment's stash and vendors."""
+    _town_wp_by_walk(bot, 2, A2_WALK, "a2_wp.png", A2_WP_CLICK, then=lambda b: wp_travel(b, "wp_tab_act1", "wp_town"))
+    bot.wait_still(timeout=5)
 
 
 def act4_to_act1(bot: Controller) -> None:

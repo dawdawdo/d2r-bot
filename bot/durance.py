@@ -507,7 +507,8 @@ def to_durance2(bot, say=print, buy_mana: bool = False, dest: str = "wp_durance_
     act = spawn_act(bot)
     # mana too: an Energy Shield that broke last game leaves her at MP 0, and ES is her armour
     hurt = lambda: needs_heal(bot) or (bot.hp or 100) < DURANCE_HEAL or (bot.mp or 100) < DURANCE_MANA  # noqa: E731
-    if act in (1, 5) and WP_TAB.get(dest) in ("wp_tab_act1", "wp_tab_act5") and not buy_mana:
+    if act in (1, 5) and WP_TAB.get(dest) in ("wp_tab_act1", "wp_tab_act2", "wp_tab_act5") and not buy_mana:
+        # (Act II tab: the Arcane Sanctuary from the Rogue Encampment, 2026-12-01; Act 3 would end Countess rotations)
         # Catacombs / Worldstone Keep: from Harrogath through the Act 1 waypoint when the merc is dead or she's hurt,
         # then the Rogue Encampment's healer and Kashya (2026-11-26: a dead merc sent the probes to Act 3 for Asheara)
         if act == 5 and not hurt() and (not merc or merc_alive(bot)):
