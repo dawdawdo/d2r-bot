@@ -56,12 +56,13 @@ def one_run(bot: Controller, cfg: dict, mode: str, repair: bool = False, buy_key
             recover_corpse(bot)
         ensure_main_weapons(bot)
         bot.act = spawn_act(bot) if mode == "chests" else 3
-        if bot.act in (2, 4, 5) and tasks and all(getattr(t, "a1_town", False) for t in tasks):
-            from .town import act2_to_act1, act4_to_act1, act5_to_act1
+        if bot.act in (2, 3, 4, 5) and tasks and all(getattr(t, "a1_town", False) for t in tasks):
+            from .town import act2_to_act1, act3_to_act1, act4_to_act1, act5_to_act1
 
             # Baal's games end in Act 5: the Rogue Encampment's stash and vendors, as Andariel's. Act 4: Stephen's own
             # game ended there (Smoked, 2026-11-27). Act 2: the Summoner's end in the Arcane Sanctuary (2026-12-01)
-            {2: act2_to_act1, 4: act4_to_act1, 5: act5_to_act1}[bot.act](bot)
+            # Act 3: an LK hour in place of a terrorized Andariel ended there (2026-12-02)
+            {2: act2_to_act1, 3: act3_to_act1, 4: act4_to_act1, 5: act5_to_act1}[bot.act](bot)
             bot.act = 1
         flag = {1: "a1_start", 2: "a2_start"}.get(bot.act)  # the Pit's games end in Act 1, the tunnels' in Act 2
         a2 = bool(flag) and tasks and all(getattr(t, flag, False) for t in tasks)
@@ -427,6 +428,9 @@ def main() -> int:
     refill_tasks = get_tasks(["lk"], cfg) if has_boss and lk_ready else []
     # no gold for the merc (shared stash empty): LK until there is, then the task again (Stephen: LK when stuck)
     gold_tasks = get_tasks(["lk"], cfg) if lk_ready and any(getattr(t, "needs_merc", False) for t in tasks) else []
+    # Stephen 2026-12-02: "Let's go back to andariel, falling back to LK": a terrorized hour runs LK instead of waiting
+    terror_tasks = get_tasks(["lk"], cfg) if lk_ready and not any(t.name == "lk" for t in tasks) else []
+    terror_until = 0.0
     supplies.new_session(cfg)
     backend = open_backend(cfg["game"]["window_title"], launch_exe=cfg["game"]["exe"])
     bot = Controller(backend.window, backend.capture, backend.input,
@@ -510,6 +514,8 @@ def main() -> int:
                         active = gold_tasks
                         if gold is not None:
                             log.info("LK block: %dk of %dk gold", gold // 1000, until // 1000)
+                if terror_tasks and time.time() < terror_until:
+                    active = terror_tasks
                 bot.no_potions = supplies.saving_rejuvs(active, refill_tasks, cfg)
                 want_players = supplies.players_for(active, cfg)
                 task_name = "+".join(t.name for t in active) or args.mode
@@ -568,6 +574,11 @@ def main() -> int:
                     row.update(result="terror", error=str(e))
                     now = time.time()
                     until = now - now % 3600 + 3600 + 60
+                    if terror_tasks and not any(t.name == "lk" for t in active):  # (LK's own terror hour: wait)
+                        terror_until = until  # LK until the zone rotates, then the task again
+                        log.warning("%s: LK until %s, then %s again", e, time.strftime("%H:%M", time.localtime(until)),
+                                    "+".join(t.name for t in tasks))
+                        until = now
                     if args.max_minutes:
                         until = min(until, t_start + 60 * args.max_minutes)
                     log.warning("%s: waiting %.0f min (save & exit done)", e, max(0, until - now) / 60)

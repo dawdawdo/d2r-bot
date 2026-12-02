@@ -2185,6 +2185,25 @@ def act4_to(bot: Controller, dest: str, arrived_check=None, area: str | None = "
     log.info("arrived at %s from Act 4 (HP %.0f%% MP %.0f%%)", dest, bot.hp or 0, bot.mp or 0)
 
 
+def act3_to_act1(bot: Controller) -> None:
+    """Kurast Docks spawn -> walk to its waypoint (the LK route's town legs) -> the Rogue Encampment (first entry of the
+    Act I tab). No Act 3 town services: Act 1 tasks use the Rogue Encampment's (Stephen 2026-11-23). After an LK hour run
+    in place of a terrorized Andariel (2026-12-02)."""
+    tcfg = bot.cfg["town"]
+    bot.wait_for("in_game", 10)
+    gave_up = walk_chain(bot, tcfg["route"], tcfg["route_disp"]) if tcfg.get("route_disp") else 0
+    if gave_up is not None:
+        walk_route(bot, tcfg["route"][gave_up:] if tcfg.get("route_disp") else tcfg["route"])
+    fix_route_end(bot)
+    open_town_wp(bot, tcfg)
+    town_view = bot.capture.grab()
+    bot.click_ui("wp_tab_act1")
+    bot.kill.sleep(0.4)
+    bot.click_ui("wp_town")
+    wait_arrival(bot, town_view)
+    bot.wait_still(timeout=5)
+
+
 def act2_to_act1(bot: Controller) -> None:
     """Lut Gholein spawn -> walk to its waypoint (as leave_act2) -> the Rogue Encampment (first entry of the Act I tab).
     Summoner games end in the Arcane Sanctuary (2026-12-01); Act 1 tasks use the Rogue Encampment's stash and vendors."""
