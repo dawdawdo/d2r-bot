@@ -155,3 +155,25 @@ def test_stairs_still_stuck_after_the_second_click_fails(monkeypatch):
     with pytest.raises(countess.BotError):
         countess.take_stairs(bot, (700, 300), "tower_cellar_1", closer=False)
     assert len(bot.clicks) == 2 and bot.failed == "countess_stairs_stuck_tower_cellar_1"
+
+
+def test_no_stairs_label_from_afar_teleports_toward_the_mark_and_looks_again(monkeypatch):
+    bot = _StairsBot(leave_after_clicks=1)
+    _stairs(monkeypatch, bot)
+    monkeypatch.setattr(countess, "find_label", lambda b, around, r, s: None)  # hidden from where she stands
+    seen = {}
+    monkeypatch.setattr(countess, "_closer_by_mark", lambda b, here, mark, label: seen.update(mark=mark, label=label) or (650, 340))
+    monkeypatch.setattr(countess, "learn_stairs", lambda *a: pytest.fail("learned from a mark read before the teleport"))
+    countess.take_stairs(bot, (775, 91), "tower_cellar_1", mark=(912, 254))
+    assert seen == {"mark": (912, 254), "label": (775, 91)}
+    assert bot.clicks == [(650, 340)]
+
+
+def test_no_stairs_label_even_near_the_mark_still_fails(monkeypatch):
+    bot = _StairsBot(leave_after_clicks=1)
+    _stairs(monkeypatch, bot)
+    monkeypatch.setattr(countess, "find_label", lambda b, around, r, s: None)
+    monkeypatch.setattr(countess, "_closer_by_mark", lambda *a: None)
+    with pytest.raises(countess.BotError, match="no Tower Cellar label"):
+        countess.take_stairs(bot, (775, 91), "tower_cellar_1", mark=(912, 254))
+    assert bot.failed == "countess_no_stairs_tower_cellar_1"

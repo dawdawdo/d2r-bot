@@ -151,6 +151,14 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
         # Tower Cellar 2 2026-11-30: at the exit mark (her marker covers it then) the stairs label wasn't within 200 px
         log.info("%s: no stairs label within %d px of %s; widening to %d", here, radius, around, WIDE)
         p = find_label(bot, around, WIDE, step)
+    if p is None and closer and mark is not None:
+        # 12 of ~200 runs 11-30..12-01 ended here (Cellars 1 and 3): dark, the stairs behind a wall or pillar from where
+        # she stood. Closer to the mark the hover finds them; `around` is the mark + the learned label offset
+        log.info("%s: no stairs label from here; teleporting toward the mark to look again", here)
+        p = _closer_by_mark(bot, here, mark, around)
+        if p is not None:
+            log.info("%s: stairs label at %s after the teleport", here, p)
+            mark = None  # close now; and the mark was read before the teleport: nothing to learn from this pair
     if p is None:
         bot.save_failure(f"countess_no_stairs_{here}")
         raise BotError(f"no Tower Cellar label near {around} in {here}")
@@ -161,7 +169,7 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
     if closer and mark is not None and np.hypot(*off) > CLOSE:
         # teleport onto the exit mark (the stairs tile), read the mark again, look at the same label-mark offset:
         # both ends tied to readings (19:27: a teleport aimed at the label went through a wall, stairs lost)
-        q = _closer_by_mark(bot, here, mark, p)
+        q = _closer_by_mark(bot, here, mark, p) or find_label(bot, CENTER, WIDE, 48)  # (5 runs lost it 11-30..12-01)
         if q is None:
             bot.save_failure(f"countess_lost_stairs_{here}")
             raise BotError(f"{here}: lost the stairs label after teleporting onto the mark")
