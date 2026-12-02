@@ -531,6 +531,12 @@ def to_durance2(bot, say=print, buy_mana: bool = False, dest: str = "wp_durance_
                 bot.wait_for("in_game", 10)
         act1_to(bot, dest)
         return
+    if act == 2 and WP_TAB.get(dest) == "wp_tab_act2" and not buy_mana and not hurt():
+        # an Act II destination from a Lut Gholein spawn (the Summoner's games end in the sanctuary): its own waypoint
+        from .town import act2_to
+
+        act2_to(bot, dest)
+        return
     if leave_other_act(bot, act):  # Stephen's game ended in A1/A2 (2026-11-01: walked the Rogue camp for Ormus)
         act = 3
     if (buy_mana or merc) and not merc_alive(bot):  # Meph: a second target for his lightning; AT: his Insight
