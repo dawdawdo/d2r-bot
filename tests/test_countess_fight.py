@@ -44,3 +44,42 @@ def test_too_few_empty_sweeps_do_not_look():
     f.loot = lambda: pytest.fail("looked too soon")
     f.toward_throne()
     assert f.calls == ["hop"]
+
+
+def test_nothing_at_her_spot_walks_a_ring_round_it_instead_of_back_and_forth():
+    f = _fight(0)  # no look due: only the search step
+    f.her_world = np.array([-200.0, -80.0])
+    f.offset = f.her_world.copy()  # standing on her last spot, nothing in view
+    f.looked_at = 1e18
+
+    def hop(dx, dy):
+        f.offset = f.offset + np.array([dx, dy]) * 1.17  # as AndyFight.hop counts it
+        f.calls.append((round(dx), round(dy)))
+    f.hop = hop
+    visited = []
+    for _ in range(12):
+        f.toward_throne()
+        visited.append(f.offset - f.her_world)
+    # never back onto her spot (19:26 runs: spot -> stale minion point -> spot ... for 2+ minutes)
+    assert min(float(np.hypot(*v)) for v in visited) > 200
+    # each stop is a new ring point: about one hop apart, all of the first 6 different
+    stops = {tuple(np.round(v / 50)) for v in visited}
+    assert len(stops) >= 6
+    assert f.ring_i >= 6  # on to the wider ring
+
+
+def test_seeing_her_again_restarts_the_ring_from_her_new_spot():
+    f = _fight(0)
+    f.ring_i = 4
+    f.offset = np.zeros(2)
+    f.her_world = np.zeros(2)
+    f.spot_learned = True
+    from bot.andy import AndyFight
+    orig = AndyFight.find
+    AndyFight.find = lambda self: ((700, 300), 0.8, True)
+    try:
+        f.find()
+    finally:
+        AndyFight.find = orig
+    assert f.ring_i == -1
+    assert f.her_world.tolist() == [700 - countess.CENTER[0], 300 - countess.CENTER[1]]

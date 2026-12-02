@@ -421,6 +421,11 @@ def _fight_base():
 
 LOOK_AFTER = 3     # empty sweeps in a row (~5 s each) -> look for her drop where she was
 LOOK_EVERY = 30.0  # s between such looks
+# At her last spot with nothing in view: hop round it (screen px from the spot; y squashed like the iso view), the
+# inner ring about one ring sweep (RING 420) out, then a wider one. 2026-12-01 19:26 runs 1 and 3: with no next step
+# there the fight hopped to a stale minion point (or 300 px west) and straight back, 2+ min each, until the clock ran out.
+SPOT_RING = ([(400 * math.cos(a), 240 * math.sin(a)) for a in np.radians([-90, -30, 30, 90, 150, 210])]
+             + [(700 * math.cos(a), 420 * math.sin(a)) for a in np.radians([-90, -45, 0, 45, 90, 135, 180, 225])])
 # 2026-12-01: 18 of 20 fights ran the whole 210 s clock. Her bar mostly didn't read as hers, so she died as a
 # "minion" under the Blizzards and the bot hopped between her spot and a stale threat point until the clock ran out,
 # then found her rune at her spot (8 of those 18). Looking sooner ends those fights ~2.5 min early.
@@ -445,6 +450,7 @@ class CountessFight(_fight_base()):
         if hit and hit[2]:  # where she is, in the fight's own frame (offset = Blizzaga's drift from the start)
             (x, y), _, _ = hit
             self.her_world = self.offset + np.array([x - CENTER[0], y - CENTER[1]], float)
+            self.ring_i = -1  # seen again: any ring round her old spot starts over from this one
             if not getattr(self, "spot_learned", False):
                 self.spot_learned = True  # once a fight: the automap look costs ~0.5 s mid-fight
                 m = up_mark(self.bot, predicted=-self.offset)
@@ -586,12 +592,20 @@ class CountessFight(_fight_base()):
             self.empty_streak = 0
             return
         if her is not None:  # seen her: back to where she was, not on along the path (20:32: lost her that way)
-            v = her - self.offset
+            i = getattr(self, "ring_i", -1)
+            v = her + (np.array(SPOT_RING[i % len(SPOT_RING)]) if i >= 0 else 0) - self.offset
             n = float(np.hypot(*v))
-            if n > 60:
-                self.say(f"back toward her last spot ({np.round(v).tolist()} away)")
-                self.hop(*(v / n * min(n, 380)))
-                return
+            if n <= 60:  # there, and nothing in view: the next point round her spot
+                i = self.ring_i = i + 1
+                v = her + np.array(SPOT_RING[i % len(SPOT_RING)]) - self.offset
+                n = float(np.hypot(*v))
+                self.say(f"nothing at {'her spot' if i == 0 else 'ring point ' + str(i)}: "
+                         f"ring point {i + 1} ({np.round(v).tolist()} away)")
+            else:
+                self.say(f"back toward {'her last spot' if i < 0 else 'ring point ' + str(i + 1)} "
+                         f"({np.round(v).tolist()} away)")
+            self.hop(*(v / n * min(n / 1.17, 380)))  # hop() counts landings at 1.17x the click
+            return
         path = getattr(self, "path", None)
         if path:
             from .nav import TP_SETTLE, frame_lag, in_play
