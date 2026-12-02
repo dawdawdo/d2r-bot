@@ -180,6 +180,31 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
         log.info("%s: teleported closer; stairs label now at %s", here, q)
         p = q
     bot.click(*p)
+    if _left(bot, here, min(wait, 4.0)):  # 672 stairs taken 12-01: all left within 2.7 s of the click
+        return
+    # 2026-11-30..12-01: 14 of ~200 runs failed here, a monster beside her or the stairs (the click walks, and a body
+    # blocks the walk). Once more: the label again, a teleport next to it when it's far, a second click
+    log.info("%s: clicked the stairs but still here after %.0f s; once more", here, min(wait, 4.0))
+    q = find_label(bot, p, 200, 32) or find_label(bot, CENTER, WIDE, 48)
+    if q is not None:
+        off = np.array(q, float) - CENTER
+        if np.hypot(*off) > CLOSE / 2:
+            dx, dy = in_play(*(off * 0.8 / HOP_GAIN))
+            bot.press(bot.cfg["hotkeys"]["skills"]["teleport"])
+            bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
+            bot.sleep(TP_SETTLE + frame_lag(bot) + 0.2)
+            rest = off - np.array([dx, dy]) * HOP_GAIN
+            q = find_label(bot, (int(CENTER[0] + rest[0]), int(CENTER[1] + rest[1])), 200, 32) or q
+        log.info("%s: second click on the stairs label at %s", here, q)
+        bot.click(*q)
+        if _left(bot, here, wait):
+            return
+    bot.save_failure(f"countess_stairs_stuck_{here}")
+    raise BotError(f"clicked the stairs in {here} but didn't leave")
+
+
+def _left(bot: Controller, here: str, wait: float) -> bool:
+    """Wait up to `wait` s for the area to stop being `here` (the click on the stairs walks there first)."""
     t0 = bot.clock()
     while bot.clock() - t0 < wait:
         bot.kill.sleep(0.8)
@@ -187,10 +212,9 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
             continue
         if area_now(bot, [here]) != here:
             log.info("left %s after %.1f s", here, bot.clock() - t0)
-            return
+            return True
         hide_automap(bot)
-    bot.save_failure(f"countess_stairs_stuck_{here}")
-    raise BotError(f"clicked the stairs in {here} but didn't leave")
+    return False
 
 
 def tower_to_cellar1(bot: Controller) -> None:

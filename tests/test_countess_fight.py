@@ -102,3 +102,56 @@ def test_a_rune_label_that_wont_pick_up_does_not_stop_every_sweep():
     f.toward_throne()
     f.toward_throne()  # within RUNE_LOOK_EVERY: the search goes on
     assert f.calls == ["loot", "hop"]
+
+
+class _StairsBot:
+    """Just enough of a Controller for take_stairs' click-and-wait part."""
+    def __init__(self, leave_after_clicks: int):
+        self.t, self.clicks, self.leave_after = 0.0, [], leave_after_clicks
+        self.cfg = {"hotkeys": {"skills": {"teleport": "f3"}}}
+        self.kill = type("K", (), {"sleep": lambda _s, d: self._tick(d)})()
+
+    def _tick(self, d):
+        self.t += d
+
+    def clock(self):
+        return self.t
+
+    def sleep(self, d):
+        self.t += d
+
+    def press(self, k):
+        pass
+
+    def click(self, x, y, button="left", hover=None):
+        if button == "left":
+            self.clicks.append((x, y))
+
+    def observe(self):
+        return "play"
+
+    def save_failure(self, name):
+        self.failed = name
+
+
+def _stairs(monkeypatch, bot):
+    monkeypatch.setattr(countess, "hide_automap", lambda b: None)
+    monkeypatch.setattr(countess, "find_label", lambda b, around, r, s: (700, 300))
+    monkeypatch.setattr(countess, "area_now", lambda b, opts: "elsewhere" if len(bot.clicks) >= bot.leave_after else opts[0])
+    monkeypatch.setattr("bot.nav.frame_lag", lambda b: 0.0)
+
+
+def test_stairs_click_that_doesnt_leave_gets_a_second_click(monkeypatch):
+    bot = _StairsBot(leave_after_clicks=2)
+    _stairs(monkeypatch, bot)
+    countess.take_stairs(bot, (700, 300), "tower_cellar_1", closer=False)
+    assert len(bot.clicks) == 2
+    assert bot.t < 4.0 + 10  # the first wait is short (every stairs taken on 12-01 left within 2.7 s)
+
+
+def test_stairs_still_stuck_after_the_second_click_fails(monkeypatch):
+    bot = _StairsBot(leave_after_clicks=99)
+    _stairs(monkeypatch, bot)
+    with pytest.raises(countess.BotError):
+        countess.take_stairs(bot, (700, 300), "tower_cellar_1", closer=False)
+    assert len(bot.clicks) == 2 and bot.failed == "countess_stairs_stuck_tower_cellar_1"
