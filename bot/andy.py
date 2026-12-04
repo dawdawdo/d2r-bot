@@ -453,8 +453,87 @@ def antidotes(bot, why: str) -> int:
     return n
 
 
-def fight(bot) -> dict:
-    """On Catacombs Level 4 at the stairs: go to her, kill her, loot. {"andy": 0/1, "picked": [...]}"""
+HAMMER_REACH = 140  # iso px: Blessed Hammers spiral out a few yards round the caster; farther, teleport next to it first
+
+
+class HammerFight(AndyFight):
+    """Smoked (Blessed Hammer + Concentration, bot/hammer.py) on Nightmare Andariel: the same sweeps for her name bar,
+    then a teleport next to her and hammers in place. No keep-away and no retreat hops: a level-90 paladin outlasts her
+    Nightmare poison, and the chicken still watches his life in every cast (hammer() reads the vitals)."""
+
+    death_hops = 1    # her death burst is a Nightmare one
+    death_wait = 3.0
+
+    def step_to(self, x: int, y: int) -> None:
+        """Teleport to just short of screen point (x, y) (on top of her the click would be an attack target)."""
+        tx, ty = x + 0.15 * (CENTER[0] - x), y + 0.15 * (CENTER[1] - y)
+        self.hop(tx - CENTER[0], ty - CENTER[1])
+        self.last = (int(CENTER[0] + 0.15 * (x - CENTER[0])), int(CENTER[1] + 0.15 * (y - CENTER[1])))
+
+    def kill(self, limit: float = 150) -> bool:
+        from .hammer import hammer
+
+        bot = self.bot
+        t0, misses, casts = time.time(), 0, 0
+        self.her_at = 0.0
+        try:
+            while time.time() - t0 < limit:
+                bot.check()
+                hit = self.find()
+                self.since_her = 0 if (hit and hit[2]) else self.since_her + 1
+                if self.life <= LOST_DEAD and self.since_her >= 3:
+                    self.seen_dead = True
+                    self.say(f"her bar last read {self.life:.2f} and is gone for 3 sweeps: dead")
+                    return True
+                if hit is None:
+                    misses += 1
+                    self.wide = misses >= 2
+                    if self.life <= 0.06 and casts:
+                        self.seen_dead = True
+                        return True
+                    if misses % EMPTY_SWEEPS == 0:
+                        self.toward_throne()
+                    continue
+                misses = 0
+                (x, y), life, her = hit
+                if her:
+                    self.last, self.life, self.her_at = (x, y), life, time.time()
+                    if life <= 0.0:
+                        self.seen_dead = True
+                        self.say("Andariel's bar is empty: dead")
+                        return True
+                elif self.life <= 0.06 and casts:
+                    self.seen_dead = True
+                    return True
+                self.wide = False
+                if iso_dist(x, y) > HAMMER_REACH:
+                    self.step_to(x, y)
+                casts += hammer(bot, 1.4 if her else 1.0)
+                self.say(f"hammers {casts}: {'her' if her else 'a minion'} at {life:.2f}, HP {bot.hp} MP {bot.mp}")
+        finally:
+            bot.press(self.sk["teleport"])
+            bot.input.move(1270, 590)
+        return False
+
+    def clear_minions(self, limit: float = 6) -> None:
+        """Hammers in place while anything is found (no hops: loot() counts on standing where its hops left him)."""
+        from .hammer import hammer
+
+        t0 = time.time()
+        try:
+            while time.time() - t0 < limit:
+                self.bot.check()
+                if self.find() is None:
+                    return
+                hammer(self.bot, 1.0)
+        finally:
+            self.bot.press(self.sk["teleport"])
+            self.bot.input.move(1270, 590)
+
+
+def fight(bot, cls: str = "AndyFight") -> dict:
+    """On Catacombs Level 4 at the stairs: go to her, kill her, loot. {"andy": 0/1, "picked": [...]}. `cls`: the fight
+    class here (AndyFight = Blizzaga's Blizzard, HammerFight = Smoked's Blessed Hammer)."""
     from .town import merc_alive
 
     log.info("fight starts, merc %s", "alive" if merc_alive(bot, tries=1) else "dead")  # to compare outcomes
@@ -467,7 +546,7 @@ def fight(bot) -> dict:
     antidotes(bot, "at the stairs")
     bot.cure_poison = True  # from here on: poisoned -> antidote (controller guard), through the fight and the loot
     hops(bot, ROUTE)
-    f = AndyFight(bot)
+    f = globals()[cls](bot)
     f.antidote_at, f.antidote_rounds = time.time(), 1
     dead = f.kill()
     log.info("Andariel %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)

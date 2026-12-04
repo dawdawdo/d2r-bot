@@ -71,5 +71,6 @@ def test_baal_ready_uses_smoked_maps(cfg, monkeypatch):
     seen = []
     monkeypatch.setattr(tb, "level_exit", lambda c, f: seen.append(c["game"]["route"]) or True)
     tb.Baal.ready(cfg)
-    assert seen and all(r == "smoked_hell" for r in seen)
-    assert cfg["game"]["route"] != "smoked_hell"
+    smoked = cfg["profiles"]["Smoked"]["game"]["route"]  # smoked_hell until 12-03, smoked_nightmare since
+    assert seen and all(r == smoked for r in seen)
+    assert cfg["game"]["route"] != smoked

@@ -48,7 +48,7 @@ def hammer(bot: Controller, seconds: float, until: Callable[[Controller], bool] 
             finally:
                 bot.input.key_up("shift")
             casts += 1
-            bot.sleep(CAST_S)
+            bot.sleep(hk.get("hammer_cast_s", CAST_S))
     finally:
         bot.press(hk["skills"]["teleport"])
     return casts

@@ -99,6 +99,10 @@ def create_game(bot: Controller, difficulty: str = "hell") -> None:
         raise BotError("already in a game; expected main menu")
     if state == "title":
         to_main_menu(bot)
+    game = bot.cfg["game"]
+    if difficulty != "hell" and game["character"] in {"Blizzaga", game.get("default_character")}:
+        # her Hell map (the LK route, Stephen's "excellent Lower Kurast map") would be regenerated
+        raise BotError(f"refusing a {difficulty} game for {game['character']}: only Hell for her")
     select_character(bot)
     bot.click_ui("play")
     bot.wait_for("difficulty", 10)

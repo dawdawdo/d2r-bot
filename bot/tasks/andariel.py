@@ -142,6 +142,8 @@ class Andariel(Task):
     # 21:01, three each, picked with 3 / 6 scattered free cells, no room for a 2x3 or 2x4 item: left on the floor
     needs_merc = True  # never fight her without the merc (bot/run.py: the run fails, the next one revives)
     a1_town = True  # stash, Akara, Kashya, Charsi in the Rogue Encampment: never Act 3 (Stephen 2026-11-23; bot/a1town.py)
+    section = "andy"  # config section (timeout_s, players, safety)
+    fight_cls = "AndyFight"  # bot/andy.py class that fights her
 
     @classmethod
     def ready(cls, cfg: dict) -> bool:
@@ -171,7 +173,7 @@ class Andariel(Task):
         from ..andy import fight
         from ..town import cast_buffs, cast_warcries, set_players
 
-        acfg = self.cfg.get("andy", {})
+        acfg = self.cfg.get(self.section, {})
         bot.deadline = bot.clock() + acfg.get("timeout_s", 360)
         n = acfg.get("players")
         if n and getattr(bot, "players_now", None) != n and set_players(bot, n):
@@ -194,9 +196,34 @@ class Andariel(Task):
         saved = dict(safety)
         safety.update(acfg.get("safety", {}))
         try:
-            out = fight(bot)
+            out = fight(bot, self.fight_cls)
         finally:
             safety.clear()
             safety.update(saved)
             bot.cure_poison = False  # only in her fight (bot/andy.py turns it on)
         return out
+
+
+class AndarielNM(Andariel):
+    """Nightmare Andariel with Smoked, Stephen's level-90 Hammerdin (2026-12-03: "switch to taking Smoked to NM
+    andariel"; Blizzaga never goes to Nightmare: her Hell map holds the LK route). Same way down (Catacombs 2 -> 3 -> 4,
+    learned for his own Nightmare map in maps/smoked_nightmare/), Blessed Hammer next to her instead of Blizzard from
+    range. Nightmare quest drop (ilvl 49): Nagel 15, Manald 15, SoJ 1 among unique rings: 1 SoJ in ~3,200 kills at
+    ~294 % MF vs ~6,000 in Hell. Config section `nmandy` (character: Smoked)."""
+
+    name = "nmandy"
+    section = "nmandy"
+    fight_cls = "HammerFight"
+    antidote_cols = 0  # a level-90 paladin vs her Nightmare poison: belt for healing / mana
+
+    @classmethod
+    def ready(cls, cfg: dict) -> bool:
+        from ..config import for_character
+
+        char = (cfg.get(cls.section) or {}).get("character")
+        if char and char != cfg["game"]["character"]:
+            try:
+                cfg = for_character(cfg, char)
+            except ValueError:  # cfg already plays a third character: not this task's
+                return False
+        return all(level_exit(cfg, f) for f, _, _ in LEVELS)

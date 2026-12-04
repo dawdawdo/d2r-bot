@@ -115,7 +115,8 @@ meph:                   # the Mephisto task (bot/tasks/meph.py, moat trick from 
 mf:
   # bot/mf.py reads the character's MF from the session-start save backup. A task below its minimum is swapped for
   # LK (the Bot page says why) until Stephen puts the MF gear on. Setups (2026-11-11): ~0 % cows/bases, ~280 % Meph.
-  min: {meph: 200, andy: 200}  # andy: her MF set (Shako, Chance Guards, Oculus, Gheed's) reads 222 % (2026-11-23)
+  min: {meph: 200, andy: 200, nmandy: 150}  # andy: her MF set (Shako, Chance Guards, Oculus, Gheed's) reads 222 %
+                                            # (2026-11-23); nmandy: Smoked reads 164 % (Goldwrap + Gull: ~294 %)
 
 andy:                  # Andariel task (bot/tasks/andariel.py, bot/andy.py)
   timeout_s: 420       # waypoint -> Level 4 -> kill -> loot: the run's deadline (360 -> 420 with the 210 s fight limit, 2026-11-24)
@@ -129,6 +130,12 @@ countess:              # The Countess (bot/tasks/countess.py, bot/countess.py)
   players: 1           # 2026-12-01: overnight at the session's players 7 (her HP x4): 24 kills, 30 misses (not dead
                        # in 210 s), 38 chickens in 120 runs. Key chance 7.1 % at players 1 vs 9.8 % at 7 (per kill)
 
+nmandy:                # Nightmare Andariel with Smoked (bot/tasks/andariel.py AndarielNM, bot/andy.py HammerFight)
+  character: Smoked    # Stephen 12-03: SoJ odds 1 in ~3,200 kills at ~294 % MF vs Blizzaga's Hell ~6,000
+  timeout_s: 360
+  players: 1
+  safety: {chicken_hp_pct: 50, potion_hp_pct: 70}
+
 baal:                  # Baal task (bot/tasks/baal.py, bot/baal.py; in progress)
   character: Smoked    # Stephen's Hammerdin (2026-11-27): Blizzaga can't hold the throne room (profiles.Smoked below)
   timeout_s: 600
@@ -139,7 +146,10 @@ baal:                  # Baal task (bot/tasks/baal.py, bot/baal.py; in progress)
 # `character`, or D2R_CHARACTER=<name> for tools). hotkeys.skills and inventory.protected are replaced whole.
 profiles:
   Smoked:              # Paladin, Blessed Hammer (respec 2026-11-27), Enigma for Teleport, Act 2 merc with Insight
-    game: {route: smoked_hell}       # his own map seed: maps/smoked_hell/ (Worldstone Keep learned for him)
+    # Nightmare from 2026-12-04 (Stephen 12-03: Smoked hunts the SoJ on Nightmare Andariel; "No need to worry about
+    # the Smoked Hell maps"): his first Nightmare game gives him a new map seed, learned into maps/smoked_nightmare/.
+    # (Worldstone Keep for Hell is in maps/smoked_hell/.) lifecycle.create_game refuses any non-Hell game for Blizzaga.
+    game: {route: smoked_nightmare, difficulty: nightmare}
     hotkeys:
       # as Stephen set them (save 2026-11-27 11:44; slots 5-8 = a s d e, same key bindings as Blizzaga's)
       skills: {concentration: a, teleport: s, redemption: d, holy_shield: e}
@@ -147,8 +157,10 @@ profiles:
       aura: concentration            # on the right while fighting (auras only work from the right slot)
       buffs: [holy_shield]
       warcries: []                   # no Call to Arms
-      main_weapon_set: 2             # II = Heart of the Oak + Spirit Rondache (Stephen 2026-11-28). His save (12:13) has
-                                     #   them in the switch slots with set II up; set I = Spirit sword + the 40-res Rondache
+      main_weapon_set: 1             # I = Gull + Spirit Rondache (Stephen 2026-12-03 for Nightmare Andariel: "he could even
+                                     #   take the Gull dagger"; his 23:50 save shows them up). Gull's 100 % MF only counts
+                                     #   while it's up. II = Spirit sword + the 40-res Rondache (HotO is gone from him)
+      hammer_cast_s: 0.5             # set I: Spirit Rondache 25 + Magefist 20 = 45 % FCR -> 12 frames (0.48 s)
     inventory: {protected: []}       # his charms etc.: protected from his session-start save (run.protect_own_items)
     safety: {es_broken_mp_pct: 0}    # no Energy Shield: low mana is just low mana (Blizzaga's ES chicken would misfire)
 

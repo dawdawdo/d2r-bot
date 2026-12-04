@@ -55,6 +55,8 @@ CATALOG = [
      "about": "Lost City trap door, area level 85: Archon Plates and other elite bases. About 5 min a run."},
     {"name": "andy", "title": "Andariel",
      "about": "Catacombs Level 4. Quest drop every kill: rings (SoJ), statues. About 2-3 min a run. Needs her MF gear."},
+    {"name": "nmandy", "title": "Nightmare Andariel (Smoked)",
+     "about": "Smoked's Blessed Hammer on Nightmare Andariel: the SoJ hunt at Nightmare's ring odds. Route in progress."},
     {"name": "pit", "title": "The Pit",
      "about": "Tamoe Highland, area level 85: same plate odds as the tunnels, weaker monsters. Route in progress."},
     {"name": "countess", "title": "The Countess",
@@ -66,7 +68,7 @@ ORDER = [t["name"] for t in CATALOG]
 
 
 def _classes() -> dict:
-    from .andariel import Andariel
+    from .andariel import Andariel, AndarielNM
     from .lk import LowerKurast
     from .meph import Mephisto
     from .pit import Pit
@@ -74,7 +76,7 @@ def _classes() -> dict:
     from .baal import Baal
     from .countess import Countess
 
-    return {c.name: c for c in (LowerKurast, Mephisto, AncientTunnels, Pit, Andariel, Countess, Baal)}
+    return {c.name: c for c in (LowerKurast, Mephisto, AncientTunnels, Pit, Andariel, AndarielNM, Countess, Baal)}
 
 
 def catalog(cfg: dict) -> list[dict]:
