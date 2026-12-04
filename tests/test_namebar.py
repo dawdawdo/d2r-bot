@@ -20,7 +20,8 @@ def test_mephisto_empty_bar_is_dead():
     x, y, w, h = BAR
     strip = f[y : y + h, x : x + w]
     strip[_red(strip)] = (12, 12, 14)  # the box with no life left: dark behind the name
-    assert name_bar(f) == {"life": 0.0, "mephisto": True}
+    nb = name_bar(f)
+    assert nb["life"] == 0.0 and nb["mephisto"] is True  # (more keys since: andariel)
 
 
 def test_no_bar():
