@@ -181,7 +181,9 @@ def open_by_map(bot: Controller, w: Walker, target, state: str = "wp_menu") -> b
     pt = screen_of(w, target)
     if pt is None:
         return False
-    return click_open(bot, pt, state)
+    # around its centre too: the merc (or a townsperson) standing on it takes the click (2026-12-04 17:33: 89 px from
+    # Lut Gholein's waypoint, two centre clicks failed and the walk circled it for 80 s)
+    return click_open(bot, pt, state, ((0, 0), (0, -15), (-35, -5), (35, -5), (0, 20)))
 
 
 def click_open(bot: Controller, pt, state: str, tries=((0, 0), (0, -15))) -> bool:
