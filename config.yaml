@@ -157,10 +157,11 @@ profiles:
       aura: concentration            # on the right while fighting (auras only work from the right slot)
       buffs: [holy_shield]
       warcries: []                   # no Call to Arms
-      main_weapon_set: 1             # I = Gull + Spirit Rondache (Stephen 2026-12-03 for Nightmare Andariel: "he could even
-                                     #   take the Gull dagger"; his 23:50 save shows them up). Gull's 100 % MF only counts
-                                     #   while it's up. II = Spirit sword + the 40-res Rondache (HotO is gone from him)
-      hammer_cast_s: 0.5             # set I: Spirit Rondache 25 + Magefist 20 = 45 % FCR -> 12 frames (0.48 s)
+      main_weapon_set: 2             # tab II = Gull + Spirit Rondache (Stephen 2026-12-03 for Nightmare Andariel: "he could
+                                     #   even take the Gull dagger"); live 12-04 03:40: tab II lit with the dagger in hand.
+                                     #   The save keeps the set that's up in the main slots (4/5), so mf.py counts Gull's
+                                     #   100 % only while it's up. Tab I = Spirit sword + the 40-res Rondache
+      hammer_cast_s: 0.5             # Gull set: Spirit Rondache 25 + Magefist 20 = 45 % FCR -> 12 frames (0.48 s)
     # his charms, tomes, cube, keys (save 2026-12-03 23:50: columns 3-9): also protected from his session-start save
     # (run.protect_own_items); the static list covers tools (12-04: a red TP tome at (9, 0) read as a healing potion)
     inventory: {protected: [[3, 0, 7, 4]]}
