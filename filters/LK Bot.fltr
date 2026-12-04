@@ -418,6 +418,8 @@
             "ruleType": "show",
             "filterEtherealSocketed": false,
             "itemCode": [
+                "r01",
+                "r02",
                 "r06",
                 "r07",
                 "r08",
