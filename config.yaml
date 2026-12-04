@@ -161,8 +161,13 @@ profiles:
                                      #   take the Gull dagger"; his 23:50 save shows them up). Gull's 100 % MF only counts
                                      #   while it's up. II = Spirit sword + the 40-res Rondache (HotO is gone from him)
       hammer_cast_s: 0.5             # set I: Spirit Rondache 25 + Magefist 20 = 45 % FCR -> 12 frames (0.48 s)
-    inventory: {protected: []}       # his charms etc.: protected from his session-start save (run.protect_own_items)
+    # his charms, tomes, cube, keys (save 2026-12-03 23:50: columns 3-9): also protected from his session-start save
+    # (run.protect_own_items); the static list covers tools (12-04: a red TP tome at (9, 0) read as a healing potion)
+    inventory: {protected: [[3, 0, 7, 4]]}
     safety: {es_broken_mp_pct: 0}    # no Energy Shield: low mana is just low mana (Blizzaga's ES chicken would misfire)
+    cube: {enabled: false}           # Blizzaga's sessions cube the shared stash (his own cube sits in his inventory)
+    belt: {antidote_cols: 0, fill: mana}  # 1 healing column, the rest mana: Enigma's teleports emptied his mana in
+                                     # ~20 hops and the belt in 2 min (12-04, no Insight on his merc since 12-01)
 
 tunnels:               # Ancient Tunnels task (bot/tunnels.py)
   timeout_s: 420       # waypoint -> trap door -> farm; the run's deadline

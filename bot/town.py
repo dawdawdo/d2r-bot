@@ -1932,8 +1932,13 @@ def open_a1_wp(bot: Controller) -> None:
     than the 5 s first allowed (2026-11-14 08:00), so wait 8 s and click again if the menu didn't open."""
     inventory_panel(bot, False)  # a weapon-set check that read None left it open over the waypoint (2026-11-22 20:56)
     if bot.find("a1_wp.png", (0, 0, 1280, 600), 0.6) is None:  # already in view from some spawns: don't walk off
-        bot.click(*A1_WALK)
-        bot.kill.sleep(2.5)
+        # a second look first: 12-04 01:14 a1town.back_to_wp had just seen it ("back at the waypoint: yes") and this
+        # look missed it, so the spawn walk below took Smoked off to Akara and the run failed
+        bot.kill.sleep(0.6)
+        if bot.find("a1_wp.png", (0, 0, 1280, 600), 0.55) is None:
+            bot.save_failure("a1_wp_first_look")
+            bot.click(*A1_WALK)
+            bot.kill.sleep(2.5)
     for attempt in range(3):
         loc = bot.find("a1_wp.png", (0, 0, 1280, 600), 0.6)
         for step in ((1220, 300), (640, 560)) if loc is None else ():  # cut off at an edge from some spawn spots

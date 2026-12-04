@@ -505,6 +505,7 @@ def to_durance2(bot, say=print, buy_mana: bool = False, dest: str = "wp_durance_
     bot.wait_for("in_game", 10)
     recover_corpse(bot)
     act = spawn_act(bot)
+    bot.act = act  # town code (open_stash: the Rogue Encampment chest) reads it; tools never set it (12-04)
     # mana too: an Energy Shield that broke last game leaves her at MP 0, and ES is her armour
     hurt = lambda: needs_heal(bot) or (bot.hp or 100) < DURANCE_HEAL or (bot.mp or 100) < DURANCE_MANA  # noqa: E731
     if act in (1, 5) and WP_TAB.get(dest) in ("wp_tab_act1", "wp_tab_act2", "wp_tab_act5") and not buy_mana:
@@ -744,7 +745,9 @@ def note_exit_marks(odo: AutomapOdometer, g: "StopGraph", stop: int, frame: np.n
     found = 0
     for mx, my in exit_marks(frame):
         world = [float(odo.pos[0] + (mx - EXIT_C[0]) * AUTOMAP_SCALE), float(odo.pos[1] + (my - EXIT_C[1]) * AUTOMAP_SCALE)]
-        if any(math.dist(w["world"], world) < 300 for w in g.warps):
+        # a mark near an exit already taken is that exit again: its estimates scatter ~500 px with the automap scale
+        # (Smoked's Catacombs 2, 12-04: the up stairs became 5 "new" exits, each a game to test)
+        if any(math.dist(w["world"], world) < (800 if w.get("dest") else 300) for w in g.warps):
             continue
         cand = next((c for c in g.marks if math.dist(c["world"], world) < 150), None)
         if cand is None:

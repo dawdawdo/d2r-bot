@@ -1,10 +1,11 @@
-"""At the Arcane Sanctuary waypoint: an automap pair (off/on) to see what's revealed, then ALWAYS save & exit.
-Frames: logs/summoner/map/<time>/ (off.png, on.png, lines.png).
+"""At a waypoint (default the Arcane Sanctuary): an automap pair (off/on) to see what's revealed, then ALWAYS save &
+exit. Frames: logs/summoner/map/<time>/ (off.png, on.png, lines.png). Another character: D2R_CHARACTER=Smoked.
 
-  python tools/summoner_map_probe.py
+  python tools/summoner_map_probe.py [--dest wp_catacombs_2]
 """
 from __future__ import annotations
 
+import argparse
 import sys
 import time
 from pathlib import Path
@@ -24,6 +25,9 @@ from bot.vision.screen import ScreenClassifier  # noqa: E402
 
 
 def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dest", default="wp_arcane_sanctuary")
+    args = ap.parse_args()
     s = start_session()
     cfg = s.cfg
     out = ROOT / "logs" / "summoner" / "map" / time.strftime("%m%d-%H%M%S")
@@ -34,7 +38,7 @@ def main() -> int:
     try:
         from bot import summoner
 
-        to_durance2(bot, say=lambda m: print(m, flush=True), dest="wp_arcane_sanctuary", merc=True)
+        to_durance2(bot, say=lambda m: print(m, flush=True), dest=args.dest, merc=True)
         set_players(bot, 1)
         bot.guard(True)
         bot.sleep(1.0)

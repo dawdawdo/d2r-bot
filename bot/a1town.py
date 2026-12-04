@@ -412,7 +412,8 @@ def revive_merc_a1(bot: Controller) -> bool:
 def antidote_cols(bot: Controller) -> int:
     """Belt columns of antidotes this task wants: Andariel ANTIDOTE_COLS, the Countess 0 (2026-12-01: her task
     inherited Andariel's two antidote columns, leaving one healing column; overnight she fought with 1 healing potion)."""
-    return getattr(bot, "antidote_cols", ANTIDOTE_COLS)
+    belt = (getattr(bot, "cfg", None) or {}).get("belt") or {}  # a character's own (profiles.Smoked: 0, 12-04)
+    return getattr(bot, "antidote_cols", belt.get("antidote_cols", ANTIDOTE_COLS))
 
 
 def _drink_belt_antidotes(bot: Controller) -> None:
@@ -653,8 +654,10 @@ def restock_at_akara(bot: Controller) -> bool:
         k = kinds()
     buy_antidotes(bot)
     k = kinds()
+    mana_first = ((bot.cfg.get("belt") or {}).get("fill") == "mana")  # Smoked: Enigma's teleports drain him (12-04)
     while None in k:  # still empty ones (antidotes at their max): healing and mana alternately
-        _buy(bot, "healing_potion" if sum(x == "hp" for x in k) <= sum(x == "mp" for x in k) else "mana_potion", 4)
+        _buy(bot, "mana_potion" if mana_first or sum(x == "hp" for x in k) > sum(x == "mp" for x in k)
+             else "healing_potion", 4)
         k2 = kinds()
         if k2 == k:
             break  # nothing changed (no gold?)
