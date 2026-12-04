@@ -5,6 +5,7 @@
   python tools/record_route.py --level 3 --players 1   # same, /players 1 typed on arrival
   python tools/record_route.py --duriel --players 1    # town -> Canyon -> true tomb -> Duriel (or record_duriel.bat)
   python tools/record_route.py --tunnels               # Lost City WP -> Ancient Tunnels entrance (F9) -> the tunnels
+  python tools/record_route.py --summoner --players 1  # Arcane Sanctuary WP -> the Summoner -> the kill (Blizzaga)
 
 --duriel records from the spawn, so his waypoint clicks are in it too. F9 on arriving in each new area (Canyon,
 tomb, Duriel's chamber): each area gets its own automap canvas.
@@ -44,7 +45,10 @@ TASKS = {2: "teleport to the Level 3 stairs and click them",
          "duriel": "take the waypoint to the Canyon of the Magi, go through the true tomb and kill Duriel as you "
                    "normally would. Press F9 each time you arrive in a new area",
          "tunnels": "teleport to the Ancient Tunnels entrance and go down. Press F9 as soon as you're inside the "
-                    "tunnels, then clear them as you normally would (pick up what you want)"}
+                    "tunnels, then clear them as you normally would (pick up what you want)",
+         "summoner": "teleport from the Arcane Sanctuary waypoint to the Summoner the way you normally go. Before you "
+                     "attack, hover the mouse over him for a second (his name bar is what the bot will look for), then "
+                     "kill him and pick up what you want"}
 
 
 def start_duriel(bot, players) -> AutomapOdometer:
@@ -65,13 +69,16 @@ def main() -> int:
     ap.add_argument("--level", type=int, default=2, choices=(2, 3))
     ap.add_argument("--duriel", action="store_true")
     ap.add_argument("--tunnels", action="store_true", help="Lost City -> Ancient Tunnels (F9 inside)")
+    ap.add_argument("--summoner", action="store_true", help="Arcane Sanctuary WP -> the Summoner (2026-12-03)")
     ap.add_argument("--players", type=int, default=None, help="/players N before handing over (Meph: 1)")
     args = ap.parse_args()
 
     s = start_session()  # backs up saves
     cfg = s.cfg
     maps = ROOT / "maps" / cfg["game"]["route"]
-    folder = maps / ("duriel_route" if args.duriel else "tunnels_route" if args.tunnels else f"durance{args.level}_route")
+    folder = maps / ("duriel_route" if args.duriel else "tunnels_route" if args.tunnels else
+                     "summoner_route" if args.summoner else f"durance{args.level}_route")
+    legs = args.duriel or args.tunnels or args.summoner  # own automap canvas per area, from a fresh odometer
     if folder.exists():
         shutil.move(str(folder), str(folder.with_name(f"{folder.name}_{time.strftime('%Y%m%d-%H%M%S')}")))
     b = open_backend(cfg["game"]["window_title"], launch_exe=cfg["game"]["exe"])
@@ -92,12 +99,21 @@ def main() -> int:
             to_durance2(bot, dest="wp_lost_city")
             bot.sleep(2.0)
             odo = AutomapOdometer(ensure_automap(bot))
+        elif args.summoner:
+            # The sanctuary's automap strokes are gray like its stone: no colour style isolates them (12-02 probes), so
+            # the odometer may lose its fix; every click is saved with the view after it either way, which is what
+            # the replay needs
+            to_durance2(bot, dest="wp_arcane_sanctuary", merc=True)
+            bot.sleep(2.0)
+            if args.players and not set_players(bot, args.players):
+                print(f"!!! /players {args.players} not confirmed: type it yourself in chat", flush=True)
+            odo = AutomapOdometer(ensure_automap(bot))
         else:
             to_durance2(bot)
             bot.sleep(2.0)  # the "Entering ..." banner fades
             auto = maps / "durance2_auto"
             odo = AutomapOdometer.load(auto, ensure_automap(bot))  # the searched canvas
-        if args.level == 3 and not (args.duriel or args.tunnels):
+        if args.level == 3 and not legs:
             to_level3(bot, odo, StopGraph.load(auto / "graph.json"), None, auto)
             bot.sleep(1.5)
             if level_now(bot) != 3:
@@ -113,12 +129,13 @@ def main() -> int:
             return None if p is None else (p[0] + x, p[1] + y)
 
         rec = RouteRecorder(b.capture, odo, (x, y), folder, cursor=cursor,
-                            fresh_odo=AutomapOdometer if (args.duriel or args.tunnels) else None)
+                            fresh_odo=AutomapOdometer if legs else None)
         clicks.start(rec.on_click, rec.on_release)
-        print(f"\n*** YOUR TURN: {TASKS["duriel" if args.duriel else "tunnels" if args.tunnels else args.level]}. Keep the automap (Tab) on.\n"
+        task = "duriel" if args.duriel else "tunnels" if args.tunnels else "summoner" if args.summoner else args.level
+        print(f"\n*** YOUR TURN: {TASKS[task]}. Keep the automap (Tab) on.\n"
               "*** Press F10 when you're done (or to give up). F12 = emergency stop.\n", flush=True)
         while not done.is_set():
-            if (args.duriel or args.tunnels) and leg.is_set():
+            if legs and leg.is_set():
                 leg.clear()
                 if args.tunnels:
                     use_style("tan")  # inside: a dungeon automap (a guess; the views are saved either way)
@@ -128,7 +145,7 @@ def main() -> int:
         clicks.stop()
         steps = rec.finish(b.capture.grab())
         finished, rec = rec, None
-        if args.duriel or args.tunnels:
+        if legs:
             finished.odo.save(folder / f"canvas{finished.leg}")
         elif args.level == 3:
             odo.save(folder / "canvas")
