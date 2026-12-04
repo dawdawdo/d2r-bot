@@ -130,6 +130,11 @@ countess:              # The Countess (bot/tasks/countess.py, bot/countess.py)
   players: 1           # 2026-12-01: overnight at the session's players 7 (her HP x4): 24 kills, 30 misses (not dead
                        # in 210 s), 38 chickens in 120 runs. Key chance 7.1 % at players 1 vs 9.8 % at 7 (per kill)
 
+summoner:              # The Summoner (bot/tasks/summoner.py, bot/summoner.py teach_replay + TeachFight), Blizzaga
+  timeout_s: 300       # waypoint -> his platform (~30 s) -> fight (<= fight_s) -> loot
+  fight_s: 120
+  players: 1           # key chance 8.6 % per kill at players 1 (11.6 % at 3); Stephen: players 1
+
 nmandy:                # Nightmare Andariel with Smoked (bot/tasks/andariel.py AndarielNM, bot/andy.py HammerFight)
   character: Smoked    # Stephen 12-03: SoJ odds 1 in ~3,200 kills at ~294 % MF vs Blizzaga's Hell ~6,000
   timeout_s: 480      # from the waypoint: the Catacombs 2 stairs sometimes take ~3 min (label hunting), and 360

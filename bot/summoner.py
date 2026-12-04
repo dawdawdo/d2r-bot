@@ -321,7 +321,10 @@ def _orb_prep(f: np.ndarray) -> np.ndarray:
     if f.shape[1] != 1280:
         f = cv2.resize(f, (1280, 720))
     g = cv2.createCLAHE(2.0, (8, 8)).apply(cv2.cvtColor(f[:560], cv2.COLOR_BGR2GRAY))
-    g[:120, 990:] = 0   # area / difficulty text (static: it matched itself at zero shift)
+    g[:150, 960:] = 0   # area / difficulty / terror-zone text (static: it matched itself at zero shift; 6 lines with a
+                        # terror zone up, to y ~140)
+    g[CENTER[1] - 110:CENTER[1] + 30, CENTER[0] - 55:CENTER[0] + 55] = 0  # her own sprite: always at the centre, it
+                        # voted for a zero shift between any two views (12-04)
     g[:95, :120] = 0    # merc portrait
     g[480:, :250] = 0   # life text, orb top
     g[480:, 1030:] = 0  # mana text, orb top
@@ -335,8 +338,10 @@ def orb_features(f: np.ndarray):
     return _ORB.detectAndCompute(_orb_prep(f), None)
 
 
-def orb_shift(fa, fb) -> tuple[np.ndarray, int] | None:
-    """How far view b's content is shifted from view a's (screen px) and how many features agree; None if too few."""
+def orb_shift(fa, fb, max_shift: float | None = None, ratio: float | None = None) -> tuple[np.ndarray, int] | None:
+    """How far view b's content is shifted from view a's (screen px) and how many features agree; None if too few.
+    `max_shift`: only shifts up to this long count (the sanctuary's repeated walkways match far away). `ratio`: None
+    when a second shift (30+ px from the best) has at least this share of the best one's features (ambiguous)."""
     (ka, da), (kb, db) = fa, fb
     if da is None or db is None or len(ka) < 8 or len(kb) < 8:
         return None
@@ -344,9 +349,17 @@ def orb_shift(fa, fb) -> tuple[np.ndarray, int] | None:
     if len(m) < 8:
         return None
     v = np.array([np.subtract(kb[x.trainIdx].pt, ka[x.queryIdx].pt) for x in m])
+    if max_shift is not None:
+        v = v[np.hypot(v[:, 0], v[:, 1]) <= max_shift]
+        if len(v) < 8:
+            return None
     counts = (np.hypot(v[:, None, 0] - v[None, :, 0], v[:, None, 1] - v[None, :, 1]) < 12).sum(1)
     best = v[int(np.argmax(counts))]
     inl = v[np.hypot(*(v - best).T) < 12]
+    if ratio is not None:
+        far = np.hypot(*(v - best).T) >= 30
+        if far.any() and counts[far].max() >= ratio * counts.max():
+            return None
     return inl.mean(0), int(len(inl))
 
 
@@ -451,3 +464,226 @@ def replay_from_junction(bot, folder: Path = ROUTE_DIR, shots: Path | None = Non
             cv2.imwrite(str(shots / f"hybrid_{st['i']:02d}.jpg"), cv2.resize(bot.capture.grab(), None, fx=0.5, fy=0.5))
     log.info("summoner: %d of his casts replayed from the junction", done)
     return done
+
+
+# --- teach and repeat on his 12-04 recording (single clicks) ------------------------------------------------------
+# Stephen re-recorded 12-04 16:12 with single right-clicks (~0.5 s apart; the automap overlay was on). Each view is
+# saved 0.35 s after its click, so his view i-1 shows where he stood when he made click i (checked: the shift between
+# views i-1 and i matches click i's offset in 20 of the 30 hops). Replay: before click i, the shift of our view from
+# his view i-1 (ORB, short shifts only) says how far she is from where he stood; his click plus that shift lands
+# where his did. His overlay lines don't exist in our frames (automap off), so they never match.
+CAST_STILL = 30.0    # screen px: a trailing click whose view moved less than this from the one before was a cast
+CAST_FEATURES = 100  # ... with this many features agreeing (blocked teleports mid-route also don't move: only the
+                     # trailing run counts; 12-04: his click 31 was his first Blizzard, 0.55 s after his last teleport)
+TEACH_SHIFT = 200.0  # screen px: her offset from where he stood that a fix may correct (a hop is ~450)
+TEACH_INLIERS = 50   # features agreeing on a fix (12-04 16:31: wrong matches had up to ~60 at any shift, mostly <40
+                     # within 200 px; right ones 100-500)
+TEACH_ARRIVED = 80   # features matching his last view: she's on his platform
+TEACH_AMBIGUOUS = 0.6  # a fix is dropped when another shift has this share of its features (12-04 16:37: his click 11
+                       # among a monster pack got (96, 47) where the good run had (115, -96), and the route was lost)
+TEACH_RETRIES = 2    # a click that didn't move her is made again this many times
+TEACH_AHEAD = 4      # the route's views looked at past the current one (a landing a step or two ahead)
+
+
+BOT_ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "summoner_route_bot"  # her own run along his route (teach_replay)
+
+
+def route_dir() -> Path:
+    """Her own recorded run when there is one (her frames match hers far better than his: no automap overlay, the same
+    HUD), else Stephen's."""
+    return BOT_ROUTE_DIR if (BOT_ROUTE_DIR / "route.json").exists() else ROUTE_DIR
+
+
+def record_to(folder: Path) -> Path | None:
+    """Where a run that arrives saves itself: following Stephen's route, or her own one cut from half-size frames
+    (12-04 16:35 run), it becomes her route; a full-size route of hers stays as it is."""
+    import json
+
+    if folder == ROUTE_DIR or json.loads((folder / "route.json").read_text()).get("half"):
+        return BOT_ROUTE_DIR
+    return None
+
+
+def route_parts(folder: Path = ROUTE_DIR) -> tuple[list[dict], list[dict], dict]:
+    """The teleports to the Summoner's platform, the casts aimed at him (his trailing right clicks that didn't move
+    him, or the route's own "aim" list), and every view's ORB features by step."""
+    import json
+
+    steps = recorded_steps(folder)
+    feats = {st["i"]: orb_features(cv2.imread(str(folder / st["view"]))) for st in steps}
+    aim = json.loads((folder / "route.json").read_text()).get("aim")
+    if aim is not None:
+        return steps, [{"i": -1, "button": "right", "click": list(c)} for c in aim], feats
+    k = len(steps)
+    while k > 1:
+        r = orb_shift(feats[steps[k - 2]["i"]], feats[steps[k - 1]["i"]])
+        if r is None or r[1] < CAST_FEATURES or np.hypot(*r[0]) >= CAST_STILL:
+            break
+        k -= 1
+    return steps[:k], [st for st in steps[k:] if st["button"] == "right"], feats
+
+
+def still_views(route: list[dict], feats: dict) -> list[bool]:
+    """Per recorded click: True if his view after it shows him where he stood before it (the click didn't move him:
+    hit while casting, or a target he couldn't reach). 12-04: his clicks 5 and 12."""
+    out = [False]
+    for a, b in zip(route, route[1:]):
+        r = orb_shift(feats[a["i"]], feats[b["i"]])  # the best shift at any length: capped short, the repeated floor
+        out.append(r is not None and r[1] >= CAST_FEATURES and float(np.hypot(*r[0])) < CAST_STILL)  # tiles lined up
+    return out
+
+
+def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, record: Path | None = None) -> dict:
+    """The recorded teleports from the Arcane Sanctuary waypoint to the Summoner's platform. The map is the same every
+    game (offline: the seed stays with the character), so a click made from where the route stood lands where it
+    landed. Before each click: which of the route's next views ours matches best (and how far it's shifted) says where
+    she is on it; she makes the click that followed that view, plus the shift. So a landing a step ahead or behind
+    (12-04 16:58: the reference's own detour at clicks 10-11 put her one step ahead) is picked up, clicks that didn't
+    move the recorder are skipped, and one that doesn't move her (hit while casting) is made again.
+    {"steps", "clicks", "retries", "arrived", "aim": the casts at the Summoner, shifted the same way}."""
+    folder = folder or route_dir()
+    route, casts, feats = route_parts(folder)
+    still = still_views(route, feats)
+    n = len(route)
+    tp = bot.cfg["hotkeys"]["skills"]["teleport"]
+    mine = []  # (click, full frame after it) of the clicks that moved her: her own route if she arrives
+    frame = bot.capture.grab()
+    prev = orb_features(frame)
+    j, target, clicks, retries, stuck = -1, -1, 0, 0, 0
+    arrived, shift, nf = False, np.zeros(2), 0
+    while clicks < 2 * n + 10:
+        bot.check()
+        cands = []
+        for m in range(max(0, j - 1), min(n, j + TEACH_AHEAD + 1)):
+            r = orb_shift(feats[route[m]["i"]], prev, max_shift=TEACH_SHIFT, ratio=TEACH_AMBIGUOUS)
+            if r is not None and r[1] >= TEACH_INLIERS:
+                cands.append((r[1], m, r[0]))
+        if cands:
+            nf, m, shift = max(cands, key=lambda c: c[0])
+            while m + 1 < n and still[m + 1]:  # his views repeat where a click didn't move him: the last of them
+                m += 1
+            j, how = m, f"at view {m} ({nf} features)"
+        else:
+            shift, nf = np.zeros(2), 0
+            j, how = max(j, target), "no match"
+        if j >= n - 1:
+            arrived = nf >= TEACH_ARRIVED
+            break
+        nxt = j + 1
+        while nxt < n - 1 and still[nxt]:
+            nxt += 1
+        if nxt == target and stuck >= TEACH_RETRIES:  # the same click keeps not moving her: the next one
+            nxt, stuck = min(nxt + 1, n - 1), 0
+        st = route[nxt]
+        x = int(np.clip(st["click"][0] + shift[0], 20, 1260))
+        y = int(np.clip(st["click"][1] + shift[1], 60, CLICK_Y_MAX))
+        bot.press(tp)
+        bot.click(x, y, "right", hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)
+        clicks += 1
+        frame = bot.capture.grab()
+        cur = orb_features(frame)
+        mv = orb_shift(prev, cur)
+        stayed = mv is not None and mv[1] >= CAST_FEATURES and float(np.hypot(*mv[0])) < CAST_STILL / 2
+        stuck = stuck + 1 if stayed and nxt == target else (1 if stayed else 0)
+        retries += stayed
+        target = nxt
+        log.info("summoner teach: %s, shift (%.0f, %.0f) -> click %d %s at (%d, %d); moved %s%s", how, shift[0],
+                 shift[1], st["i"], st["click"], x, y, "?" if mv is None else f"({mv[0][0]:.0f}, {mv[0][1]:.0f}) "
+                 f"{mv[1]}", " - STAYED" if stayed else "")
+        if shots is not None:
+            cv2.imwrite(str(shots / f"teach_{clicks:02d}_{st['i']:02d}.jpg"), cv2.resize(frame, None, fx=0.5, fy=0.5))
+        if not stayed:
+            mine.append(((x, y), frame))
+        prev = cur
+    end = shift if arrived else np.zeros(2)
+    aim = [(int(np.clip(c["click"][0] + end[0], 40, 1240)), int(np.clip(c["click"][1] + end[1], 60, CLICK_Y_MAX)))
+           for c in casts]
+    log.info("summoner teach: %d clicks for the route's %d (%d stayed); %s", clicks, n, retries,
+             f"at its last view ({nf} features, shift {end.round().tolist()})" if arrived
+             else f"NOT at its last view (last matched {j}, {nf} features)")
+    if arrived and record is not None:
+        save_route(record, mine, aim, source=folder)
+    return {"steps": n, "clicks": clicks, "retries": int(retries), "arrived": arrived, "last": j, "aim": aim,
+            "end_shift": end.round().tolist(), "end_features": nf}
+
+
+def save_route(folder: Path, mine: list, aim: list, source: Path) -> None:
+    """Her run as a route like his (route.json + views/NNN.jpg after each click, plus "aim"), for the next runs."""
+    import json
+    import shutil
+
+    tmp = folder.with_name(folder.name + ".tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    (tmp / "views").mkdir(parents=True)
+    steps = []
+    for k, ((x, y), frame) in enumerate(mine):
+        name = f"views/{k:03d}.jpg"
+        cv2.imwrite(str(tmp / name), frame, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        steps.append({"i": k, "t": float(k), "button": "right", "click": [int(x), int(y)], "view": name})
+    (tmp / "route.json").write_text(json.dumps({"steps": steps, "aim": [list(map(int, c)) for c in aim],
+                                                "from": str(source.name), "made": time.strftime("%Y-%m-%d %H:%M")},
+                                               indent=1))
+    if folder.exists():
+        shutil.rmtree(folder.with_name(folder.name + ".old"), ignore_errors=True)
+        folder.rename(folder.with_name(folder.name + ".old"))
+    tmp.rename(folder)
+    log.info("summoner teach: her route saved (%d clicks) -> %s", len(steps), folder)
+
+
+class _Cleared(Exception):
+    pass
+
+
+class TeachFight(SummonerFight):
+    """The fight after teach_replay: his name bar is looked for first where Stephen aimed his Blizzards; with nothing
+    found she stays on his platform (no hops toward the old GOAL guess), and three empty sweeps in a row end the fight
+    (12-04 16:50: he died to Blizzards aimed at his minions before the sweep ever hovered him, and the fight swept an
+    empty platform for 90 s). `cleared`: the fight ended that way."""
+    empty_done = 3
+
+    def __init__(self, bot, aim, say=log.info) -> None:
+        super().__init__(bot, Navigator(bot), say)
+        self.aim = list(dict.fromkeys(tuple(a) for a in aim))
+        self.empty = 0
+        self.cleared = False
+
+    def _points(self):
+        yield from self.aim
+        yield from super()._points()
+
+    def find(self):
+        hit = super().find()
+        if hit is not None:
+            self.empty = 0
+        return hit
+
+    def toward_throne(self) -> None:
+        self.last = None
+        self.empty += 1
+        if self.empty >= self.empty_done:
+            raise _Cleared
+
+    def kill(self, limit: float = 120) -> bool:
+        try:
+            return super().kill(limit=limit)
+        except _Cleared:
+            self.cleared = True
+            self.say(f"nothing on his platform for {self.empty_done} sweeps: the fight is over")
+            return False
+
+
+def run_teach(bot, limit: float = 120, shots: Path | None = None) -> dict:
+    """At the Arcane Sanctuary waypoint: his route, the fight, the loot. {"summoner": 0/1, "picked", "arrived"}"""
+    folder = route_dir()
+    t = teach_replay(bot, folder, shots=shots, record=record_to(folder))
+    if not t["arrived"]:  # no fight in the wrong place (12-04 16:58: lost at click 22, a chicken while looting there)
+        from .controller import BotError
+
+        raise BotError(f"summoner route lost (last matched view {t['last']}, {t['end_features']} features)")
+    f = TeachFight(bot, t["aim"])
+    dead = f.kill(limit=limit)
+    log.info("the Summoner %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
+    picked = f.loot()
+    return {"summoner": int(dead), "cleared": f.cleared, "picked": picked, "arrived": t["arrived"],
+            "clicks": t["clicks"]}
