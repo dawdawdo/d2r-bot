@@ -477,6 +477,7 @@ class HammerFight(AndyFight):
         bot = self.bot
         t0, misses, casts = time.time(), 0, 0
         self.her_at = 0.0
+        self.minions = 0
         try:
             while time.time() - t0 < limit:
                 bot.check()
@@ -508,6 +509,14 @@ class HammerFight(AndyFight):
                 elif self.life <= 0.06 and casts:
                     self.seen_dead = True
                     return True
+                self.minions = 0 if her else self.minions + 1
+                if not her and self.minions >= MINION_STREAK and time.time() - max(self.her_at, t0) > HER_LOST_S:
+                    # minions only and her unseen (12-04 05:06: 150 s on her Dark Ones, she never showed): look for
+                    # her toward the throne, as the Blizzard fight does
+                    self.minions = 0
+                    self.say(f"minions only, her not seen for {time.time() - max(self.her_at, t0):.0f} s")
+                    self.toward_throne()
+                    continue
                 self.wide = False
                 if iso_dist(x, y) > HAMMER_REACH:
                     self.step_to(x, y)
