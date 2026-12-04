@@ -132,7 +132,8 @@ countess:              # The Countess (bot/tasks/countess.py, bot/countess.py)
 
 nmandy:                # Nightmare Andariel with Smoked (bot/tasks/andariel.py AndarielNM, bot/andy.py HammerFight)
   character: Smoked    # Stephen 12-03: SoJ odds 1 in ~3,200 kills at ~294 % MF vs Blizzaga's Hell ~6,000
-  timeout_s: 360
+  timeout_s: 480      # from the waypoint: the Catacombs 2 stairs sometimes take ~3 min (label hunting), and 360
+                       # ended run 4 (12-04 04:12) mid-fight
   players: 1
   safety: {chicken_hp_pct: 50, potion_hp_pct: 70}
 

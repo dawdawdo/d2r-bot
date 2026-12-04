@@ -480,6 +480,8 @@ class HammerFight(AndyFight):
             while time.time() - t0 < limit:
                 bot.check()
                 hit = self.find()
+                if hit is None or not hit[2]:
+                    self.say(f"find: {hit} HP {bot.hp} MP {bot.mp}")  # (her own sightings log with the hammers)
                 self.since_her = 0 if (hit and hit[2]) else self.since_her + 1
                 if self.life <= LOST_DEAD and self.since_her >= 3:
                     self.seen_dead = True
