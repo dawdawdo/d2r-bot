@@ -1,0 +1,17 @@
+{
+ "stops": [
+  {
+   "pos": [
+    0.0,
+    0.0
+   ],
+   "scanned": true
+  }
+ ],
+ "edges": {
+  "0": []
+ },
+ "warps": [],
+ "failed": [],
+ "marks": []
+}

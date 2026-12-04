@@ -179,7 +179,9 @@ AKARA_TO_WP = (-812, -353)       # her label -> the waypoint (2 frames within 4 
 VIA = {"stash": (("kashya", (0, 0)), ("akara", AKARA_TO_STASH)),
        "charsi": (("stash", (0, 0)), ("kashya", (0, 0)), ("akara", AKARA_TO_STASH)),
        "kashya": (("stash", (0, 0)), ("akara", AKARA_TO_STASH)),  # she keeps near the stash
-       "akara": (("kashya", (0, 0)), ("stash", (-AKARA_TO_STASH[0], -AKARA_TO_STASH[1]))),
+       # Kashya keeps by the stash, so Akara is the stash's offset from her too (12-04 Smoked's Nightmare camp: walked
+       # to Kashya, no Akara label within ~1,200 px of her, "Akara not found", the run went on with an empty belt)
+       "akara": (("kashya", (-AKARA_TO_STASH[0], -AKARA_TO_STASH[1])), ("stash", (-AKARA_TO_STASH[0], -AKARA_TO_STASH[1]))),
        "wp": (("akara", AKARA_TO_WP), ("kashya", (0, 0)))}
 # 2026-11-23 11:59: from Akara's tent neither Kashya's nor the stash's label showed: no stash, no revive
 VIA_NEAR = 300  # walk this close to a VIA point, then look for the target's label again

@@ -32,6 +32,10 @@ def main() -> int:
     ap.add_argument("--dest", default="wp_catacombs_2")
     ap.add_argument("--style", default="tunnel")
     ap.add_argument("--hover", default="", help="x0,y0,x1,y1: hover this screen box (map hidden) for tooltips")
+    ap.add_argument("--step", default="50,30", help="hover grid step dx,dy")
+    ap.add_argument("--open", default="", help="x,y: at the (single) stop, left-click a door there, teleport through, "
+                                               "save and hover again")
+    ap.add_argument("--via", default="", help="learned levels to go down first: folder:here:goal;...")
     args = ap.parse_args()
     use_style(args.style)
     s = start_session()
@@ -44,6 +48,13 @@ def main() -> int:
     b.window.focus()
     try:
         to_durance2(bot, say=lambda m: print(m, flush=True), dest=args.dest, merc=True)
+        if args.via:
+            from bot.tasks.andariel import down_a_level
+
+            for seg in args.via.split(";"):
+                folder, here, goal = seg.split(":")[:3]
+                down_a_level(bot, cfg, folder, here, goal)
+                print(f"on {goal}", flush=True)
         bot.guard(True)
         g = StopGraph.load(fold / "graph.json")
         odo = AutomapOdometer.load(fold, ensure_automap(bot))
@@ -59,8 +70,9 @@ def main() -> int:
                 if args.hover:
                     x0, y0, x1, y1 = (int(v) for v in args.hover.split(","))
                     seen = 0
-                    for y in range(y0, y1 + 1, 30):
-                        for x in range(x0, x1 + 1, 50):
+                    sx, sy = (int(v) for v in args.step.split(","))
+                    for y in range(y0, y1 + 1, sy):
+                        for x in range(x0, x1 + 1, sx):
                             bot.input.move(x, y)
                             bot.kill.sleep(0.07)
                             f = bot.capture.grab()
@@ -71,6 +83,35 @@ def main() -> int:
                                 print(f"stop {j}: tooltip at ({x}, {y}) w {bw} h {bh}", flush=True)
                                 seen += 1
             print(f"stop {j}: {'there' if ok else 'NOT there'} (at {odo.pos.round().tolist()})", flush=True)
+            if args.open:
+                from bot.nav import CENTER, TP_SETTLE, frame_lag, in_play
+
+                ox, oy = (int(v) for v in args.open.split(","))
+                with _MapHidden(bot, force=True):
+                    bot.click(ox, oy)  # left: open the door (walks to it)
+                    bot.kill.sleep(2.0)
+                    cv2.imwrite(str(out / f"stop_{j}_opened.jpg"), bot.capture.grab())
+                    vx, vy = ox - CENTER[0], oy - CENTER[1]
+                    for k in (1, 2):  # through it: twice the door's offset, then once more along it
+                        bot.press(bot.cfg["hotkeys"]["skills"]["teleport"])
+                        dx, dy = in_play(vx * 2.0, vy * 2.0)
+                        bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
+                        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.4)
+                        bot.input.move(1270, 590)
+                        bot.kill.sleep(0.3)
+                        cv2.imwrite(str(out / f"stop_{j}_through{k}.jpg"), bot.capture.grab())
+                        seen = 0
+                        for y in range(60, 541, 40):
+                            for x in range(60, 1221, 80):
+                                bot.input.move(x, y)
+                                bot.kill.sleep(0.07)
+                                f = bot.capture.grab()
+                                box = find_tooltip(f, x, y, half_w=230, max_w=420)
+                                if box is not None and box[2] >= 100 and seen < 8:
+                                    bx, by, bw, bh = box
+                                    cv2.imwrite(str(out / f"tt_{j}_t{k}_{x}_{y}_w{bw}.png"), f[by:by + bh, bx:bx + bw])
+                                    print(f"stop {j} through {k}: tooltip at ({x}, {y}) w {bw}", flush=True)
+                                    seen += 1
         print(f"frames in {out}", flush=True)
     except BotError as e:
         print(f"stopped: {e}", flush=True)

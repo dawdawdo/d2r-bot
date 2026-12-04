@@ -77,6 +77,7 @@ def main() -> int:
     ap.add_argument("--seconds", type=float, default=150)
     ap.add_argument("--hop", type=float, default=380)
     ap.add_argument("--heading", type=float, default=None, help="first heading (deg, 0 = right, 90 = down)")
+    ap.add_argument("--via", default="", help="learned levels to go down first: folder:here:goal;... (as find_tunnels)")
     args = ap.parse_args()
     s = start_session()
     cfg = s.cfg
@@ -87,6 +88,13 @@ def main() -> int:
     b.window.focus()
     try:
         to_durance2(bot, say=lambda m: print(m, flush=True), dest=args.dest, merc=True)
+        if args.via:
+            from bot.tasks.andariel import down_a_level
+
+            for seg in args.via.split(";"):
+                folder, here, goal = seg.split(":")[:3]
+                down_a_level(bot, cfg, folder, here, goal)
+                print(f"on {goal}", flush=True)
         bot.guard(True)
         r = reveal(bot, args.seconds, args.hop, out, args.heading)
         from bot.durance import ensure_automap, use_style

@@ -141,7 +141,26 @@ def frame_lag(bot) -> float:
     return float((getattr(bot, "cfg", None) or {}).get("game", {}).get("frame_lag") or 0.0)
 
 
+def mana_wait(bot: Controller) -> None:
+    """A character whose teleports outrun his mana (Smoked: ~250 mana, ~20 a teleport, 12-04) waits for it below
+    safety.hop_min_mp (0 = never) instead of clicking: a hop without mana doesn't move, which reads as a wall to the
+    learners and as "blocked" to the walkers."""
+    s = (getattr(bot, "cfg", None) or {}).get("safety", {})
+    low = s.get("hop_min_mp", 0)
+    mp = getattr(bot, "mp", None)
+    if not low or mp is None or mp >= low:
+        return
+    want, t_end = s.get("hop_resume_mp", 2 * low), bot.clock() + s.get("hop_wait_s", 25)
+    log.info("MP %.0f%% < %d%%: waiting for mana", mp, low)
+    while bot.clock() < t_end:
+        bot.sleep(1.0)
+        bot.observe()
+        if bot.mp is not None and bot.mp >= want:
+            break
+
+
 def hop(bot: Controller, odo: Odometer, dx: float, dy: float) -> tuple[float, float]:
+    mana_wait(bot)
     before, was_lost = getattr(bot, "frame", None), odo.lost
     bot.hops = getattr(bot, "hops", 0) + 1
     dx, dy = in_play(dx, dy)
