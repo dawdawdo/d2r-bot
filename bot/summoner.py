@@ -485,6 +485,7 @@ TEACH_RETRIES = 2    # a click that didn't move her is made again this many time
 TEACH_AHEAD = 4      # the route's views looked at past the current one (a landing a step or two ahead)
 TEACH_LOST = 3       # unmatched views in a row: lost, no more blind clicks
 TEACH_STAYED_MAX = 8  # clicks that didn't move her: stuck (hits, or a click the game ignores)
+TEACH_RECENTER = 60  # screen px off the route after a blocked click: the short hop back onto it first
 
 
 BOT_ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "summoner_route_bot"  # her own run along his route (teach_replay)
@@ -584,7 +585,10 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             nxt, stuck = min(nxt + 1, n - 1), 0
         st = route[nxt]
         x, y = st["click"][0] + shift[0], st["click"][1] + shift[1]
-        if not (20 <= x <= 1260 and 60 <= y <= CLICK_Y_MAX) and float(np.hypot(*shift)) > 15 and j >= 0:
+        off = not (20 <= x <= 1260 and 60 <= y <= CLICK_Y_MAX)
+        if j >= 0 and ((off and float(np.hypot(*shift)) > 15) or (stuck and float(np.hypot(*shift)) > TEACH_RECENTER)):
+            # (also when the last click didn't move her and she's well off the route: 12-04 18:37, 154 px off at view
+            # 17, the shifted click was blocked 8 times)
             # the shifted click is off the clickable ground (12-04 17:44: y 651 clamped to 630, the HUD's edge, took
             # 57 clicks that never teleported): first the short hop to where the route stood, then its click
             st = {"i": f"{route[j]['i']} (back on the route)", "click": [CENTER[0], CENTER[1]]}
