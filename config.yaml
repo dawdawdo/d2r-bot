@@ -318,13 +318,13 @@ stash:
 # runes up through Fal; gems that rune recipes take are saved for them
 cube:
   every_hours: 6                # on the way through town, once this long after the last time
-  keep: 5
+  keep: 15                      # runes kept of each kind, anything beyond is cubed (Stephen 2026-12-04: "any rune"; was 5)
   gem_keep: 0                   # rune recipes may use their gem (Chipped Amethyst for Amn...) down to none: runes first, then gems (Stephen 2026-11-09)
   gem_reserve: 10               # gem -> next grade keeps 10 of every gem (color + grade); rune recipes may still use them to 0 (Stephen 2026-11-17)
   bottom_rune: El               # Stephen 2026-12-01: "include everything up to Hel" (11-25 to 12-01 Ith; 11-21 to 11-25 Amn)
-  hold: [Hel]                   # Stephen 2026-12-01: Hel and Ist are the stopping runes "for now": El..Dol cube into Hel,
-  top_rune: Ist                 # Io..Mal into Ist; neither is ever an input (11-25 to 12-01 Tal, Ort, Thul, Amn were held)
-  keep_rune: {Sol: 0, Shael: 0, Dol: 0}  # the runes just below Hel all go on into it (the rest keep `keep`)
+  hold: []                      # 12-01 to 12-04 [Hel]: Hel and Ist were the stopping runes; Stephen 12-04 "good on Hel"
+  top_rune: Zod                 # every recipe up to Cham -> Zod (12-01 to 12-04: Ist, Ist and up never inputs)
+  keep_rune: {}                 # per-rune overrides of keep (12-01 to 12-04 Sol/Shael/Dol 0, all into Hel)
   top_grade: Perfect            # Stephen 2026-11-07: also 3 flawless -> 1 perfect
   max_transmutes: 200
 
