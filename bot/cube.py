@@ -1,9 +1,10 @@
 ﻿"""Cube planning: which upgrades to transmute, given stash counts. Pure: no game, no pixels.
 
 Stephen 2026-11-07: cube gems and runes, keep 5 of each lower gem and rune for odds and ends, runes up through
-Fal (2026-11-17: through Ist; Ist and up never go in); rune recipes take gems, so those come first. Recipes
-(offline D2R, all of them available):
-  3 runes -> next rune, El..Ort; from Thul each also takes a gem (RUNE_GEM); from Pul up 2 runes (RUNES_IN)
+Fal (2026-11-17: through Ist; Ist and up never go in). 2026-12-04: every rune keeps 15 and anything beyond 15 is cubed,
+"any rune" (Ist..Cham too). Rune recipes take gems, so those come first. Recipes (offline D2R, all of them available,
+checked against cubemain.txt 2026-12-04):
+  3 runes -> next rune, El..Lem; from Thul each also takes a gem (RUNE_GEM); from Pul up 2 runes (RUNES_IN)
   3 gems -> next grade, chipped..flawless -> perfect, skulls too; up to TOP_GRADE
 """
 from __future__ import annotations
@@ -27,25 +28,28 @@ RUNE_GEM = {  # rune -> the gem its upgrade also takes
     "Shael": gem("Chipped", "Ruby"), "Dol": gem("Chipped", "Emerald"), "Hel": gem("Chipped", "Diamond"),
     "Io": gem("Flawed", "Topaz"), "Lum": gem("Flawed", "Amethyst"), "Ko": gem("Flawed", "Sapphire"),
     "Fal": gem("Flawed", "Ruby"), "Lem": gem("Flawed", "Emerald"), "Pul": gem("Flawed", "Diamond"),
-    "Um": gem("", "Topaz"), "Mal": gem("", "Amethyst"),
+    "Um": gem("", "Topaz"), "Mal": gem("", "Amethyst"), "Ist": gem("", "Sapphire"), "Gul": gem("", "Ruby"),
+    "Vex": gem("", "Emerald"), "Ohm": gem("", "Diamond"), "Lo": gem("Flawless", "Topaz"),
+    "Sur": gem("Flawless", "Amethyst"), "Ber": gem("Flawless", "Sapphire"), "Jah": gem("Flawless", "Ruby"),
+    "Cham": gem("Flawless", "Emerald"),
 }
-RUNES_IN = {"Pul": 2, "Um": 2, "Mal": 2}  # runes per upgrade: 3 up to Lem, 2 from Pul up (D2R recipes)
+RUNES_IN = {r: 2 for r in RUNES[RUNES.index("Pul"):RUNES.index("Zod")]}  # runes per upgrade: 3 up to Lem, 2 from Pul up
 FOR_RUNES = set(RUNE_GEM.values())  # the gems rune recipes take: they may use them down to 0 (gem_keep)
 GEM_RESERVE = 10  # gem -> next grade keeps this many of every gem, each color and grade (Stephen 2026-11-17; was 5,
                   # and 30 for rune-recipe gems after Flawed Sapphire sat at 99 on 2026-11-15)
-KEEP = 5
+KEEP = 15  # runes kept of each kind; the rest cube up (Stephen 2026-12-04: "preserve 15 of each rune"; was 5)
 GEM_KEEP = 0  # recipe gems kept back from rune recipes: none (Stephen 2026-11-09: "runes first, then gems"; at 5,
               # Amn piled up waiting on a 6th Chipped Amethyst)
 STACK_MAX = 99  # a stash stack holds 99 (Stephen 2026-10-31); a result past that stays in the cube and stops cubing
-# Stephen 2026-12-01: Hel and Ist are the stopping runes "for now": El..Dol cube up into Hel, Io..Mal up into Ist, and
-# neither Hel (it clears sockets with a Town Portal scroll, his premium rune) nor Ist and up are ever inputs. The runes
-# just below Hel keep none, so they all go on into it (KEEP_RUNE). 11-25 to 12-01 Tal, Ort, Thul, Amn were held for
-# Spirit / Call to Arms rerolls; that's over.
-TOP_RUNE = "Ist"  # the highest rune cubing makes; Ist and up are never inputs (NEVER_FROM)
+# Stephen 2026-12-04: "I think I'm good on Hel runes now ... preserve 15 of each rune"; "This is for any rune - cube
+# anything beyond 15". So no held runes, no per-rune overrides and no ceiling below Zod. Before: 12-01 to 12-04 Hel
+# and Ist were the stopping runes (Sol, Shael, Dol kept 0 so they all went into Hel; Hel and Ist+ never inputs);
+# 11-25 to 12-01 Tal, Ort, Thul, Amn were held for Spirit / Call to Arms rerolls.
+TOP_RUNE = "Zod"  # the highest rune cubing makes (12-01 to 12-04: Ist)
 BOTTOM_RUNE = "El"  # the lowest rune cubed (11-25 to 12-01 Ith; 11-21 to 11-25 Amn)
-KEEP_RUNE = {"Sol": 0, "Shael": 0, "Dol": 0}  # per-rune `keep` overrides (the rest keep KEEP)
-HOLD = frozenset({"Hel"})  # never inputs though below TOP_RUNE (config cube.hold)
-NEVER_FROM = "Ist"  # runes from here up are never cube inputs, whatever `top` says (Stephen 2026-11-17)
+KEEP_RUNE: dict[str, int] = {}  # per-rune `keep` overrides (the rest keep KEEP; 12-01 to 12-04 Sol, Shael, Dol: 0)
+HOLD = frozenset()  # never inputs though below TOP_RUNE (config cube.hold; 12-01 to 12-04 Hel)
+NEVER_FROM = "Zod"  # runes from here up are never cube inputs, whatever `top` says (11-17 to 12-04: Ist)
 TOP_GRADE = "Flawless"  # the highest gem grade cubing makes (Stephen keeps flawless gems: Lo+ upgrades take them)
 
 

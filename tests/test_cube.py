@@ -13,33 +13,35 @@ def final(counts, steps):
     return have
 
 
-def test_keeps_five_and_cascades():
-    steps = cube.plan({"El": 14})
+def test_keeps_fifteen_and_cascades():
+    """Stephen 2026-12-04: preserve 15 of each rune, cube anything beyond (was 5)."""
+    steps = cube.plan({"El": 24})
     assert steps == [({"El": 3}, "Eld")] * 3
-    assert final({"El": 14}, steps)["El"] == 5
+    assert final({"El": 24}, steps)["El"] == 15
+    assert final({"El": 14}, cube.plan({"El": 14}, keep=5))["El"] == 5  # the old rule, still configurable
 
 
 def test_made_runes_feed_the_next_step():
-    counts = {"El": 5 + 3 * 3, "Eld": 7}  # 3 new Eld -> 10 Eld -> one Tir
+    counts = {"El": 15 + 3 * 3, "Eld": 17}  # 3 new Eld -> 20 Eld -> one Tir
     have = final(counts, cube.plan(counts))
-    assert (have["El"], have["Eld"], have["Tir"]) == (5, 7, 1)
+    assert (have["El"], have["Eld"], have["Tir"]) == (15, 17, 1)
 
 
 def test_rune_recipes_use_their_gems_down_to_none():
-    assert cube.plan({"Thul": 8}) == []
-    assert cube.plan({"Thul": 11, "Chipped Topaz": 1}) == [({"Thul": 3, "Chipped Topaz": 1}, "Amn")]
-    assert cube.plan({"Thul": 8, "Chipped Topaz": 5}, gem_keep=5) == []  # the old rule, still configurable
+    assert cube.plan({"Thul": 18}) == []
+    assert cube.plan({"Thul": 21, "Chipped Topaz": 1}) == [({"Thul": 3, "Chipped Topaz": 1}, "Amn")]
+    assert cube.plan({"Thul": 18, "Chipped Topaz": 5}, gem_keep=5) == []  # the old rule, still configurable
 
 
 def test_runes_take_gems_before_gem_upgrades():
-    counts = {"Thul": 11, "Chipped Topaz": 8}
+    counts = {"Thul": 21, "Chipped Topaz": 8}
     have = final(counts, cube.plan(counts))
     assert have["Amn"] == 2 and have["Chipped Topaz"] == 6 and have["Flawed Topaz"] == 0
-    assert final({"Thul": 30, "Chipped Topaz": 3}, cube.plan({"Thul": 30, "Chipped Topaz": 3}))["Chipped Topaz"] == 0
+    assert final({"Thul": 40, "Chipped Topaz": 3}, cube.plan({"Thul": 40, "Chipped Topaz": 3}))["Chipped Topaz"] == 0
 
 
 def test_never_past_fal():
-    counts = {"Fal": 20, "Flawed Ruby": 20, "Ko": 8, "Flawed Sapphire": 6}
+    counts = {"Fal": 20, "Flawed Ruby": 20, "Ko": 18, "Flawed Sapphire": 6}
     have = final(counts, cube.plan(counts, top="Fal"))
     assert have["Lem"] == 0 and have["Fal"] == 21
 
@@ -54,7 +56,7 @@ def test_every_gem_keeps_ten():
 
 
 def test_rune_recipes_still_use_gems_below_the_reserve():
-    counts = {"Amn": 20, "Chipped Amethyst": 3}
+    counts = {"Amn": 30, "Chipped Amethyst": 3}
     have = final(counts, cube.plan(counts))
     assert have["Chipped Amethyst"] == 0 and have["Sol"] == 3
 
@@ -98,17 +100,29 @@ def test_gem_short_names_runes_held_back_by_their_gem():
     assert cube.gem_short(counts, steps) == {"Amn": (24, "Chipped Amethyst", 0)}
 
 
-def test_ist_and_up_are_never_cubed():
-    counts = {r: 50 for r in cube.RUNES}
-    steps = cube.plan(counts, top="Zod")
-    used = {k for inputs, _ in steps for k in inputs}
-    assert not used & set(cube.RUNES[cube.RUNES.index("Ist"):])
+def test_every_rune_up_to_cham_cubes_beyond_fifteen():
+    """Stephen 2026-12-04: "This is for any rune - cube anything beyond 15" (11-17 to 12-04 Ist and up never went in).
+    Recipes as in the game's cubemain.txt: 2 runes from Pul up, Ist..Ohm take a standard gem, Lo..Cham a flawless one."""
+    counts = {r: 20 for r in cube.RUNES} | {cube.gem(g, c): 40 for g in cube.GRADES for c in cube.COLORS}
+    steps = cube.plan(counts)
+    used = {k for inputs, _ in steps for k in inputs if k in cube.RUNES}
+    assert set(cube.RUNES[:-1]) <= used and "Zod" not in used
+    for inputs, out in steps:
+        rune = next((k for k in inputs if k in cube.RUNES), None)
+        if rune is not None:
+            assert out == cube.RUNES[cube.RUNES.index(rune) + 1]
+            assert inputs[rune] == (2 if cube.RUNES.index(rune) >= cube.RUNES.index("Pul") else 3)
+    assert dict(next(i for i, o in steps if o == "Sur")) == {"Lo": 2, "Flawless Topaz": 1}
+    assert dict(next(i for i, o in steps if o == "Zod")) == {"Cham": 2, "Flawless Emerald": 1}
+    assert dict(next(i for i, o in steps if o == "Gul")) == {"Ist": 2, "Sapphire": 1}
+    have = final(counts, steps)
+    assert all(have[r] >= 15 for r in cube.RUNES)
 
 
 def test_cubes_up_through_ist_with_two_rune_recipes_from_pul():
     counts = {"Fal": 20, "Lem": 10, "Pul": 14, "Um": 3, "Mal": 11, "Ist": 1, "Gul": 15,
               "Flawed Ruby": 40, "Flawed Emerald": 40, "Flawed Diamond": 40, "Topaz": 40, "Amethyst": 40}
-    steps = cube.plan(counts, top="Ist")
+    steps = cube.plan(counts, top="Ist", keep=5)
     for inputs, out in steps:
         rune = next((k for k in inputs if k in cube.RUNES), None)
         if rune is None:
@@ -158,18 +172,30 @@ def test_held_runes_pile_up_and_the_runes_below_cube_into_them():
     assert all(have[r] >= 5 for r in ("Ith", "Ral", "Sol", "Shael", "Dol"))
 
 
-def test_default_plan_stops_at_hel_and_ist():
-    """Stephen 2026-12-01: Hel and Ist are the stopping runes; Sol, Shael and Dol keep none (all go into Hel)."""
+def test_old_plan_stopped_at_hel_and_ist():
+    """12-01 to 12-04 (still configurable): Hel and Ist were the stopping runes; Sol, Shael, Dol kept none."""
     counts = {"El": 9, "Thul": 30, "Amn": 30, "Sol": 9, "Shael": 9, "Dol": 9, "Hel": 4, "Io": 20, "Lum": 20, "Mal": 9,
               "Ist": 3, "Chipped Topaz": 40, "Chipped Amethyst": 40, "Chipped Sapphire": 40, "Chipped Ruby": 40,
               "Chipped Emerald": 40, "Chipped Diamond": 40, "Flawed Topaz": 40, "Flawed Amethyst": 40, "Topaz": 40,
               "Amethyst": 40, "Flawed Sapphire": 40, "Flawed Ruby": 40, "Flawed Emerald": 40, "Flawed Diamond": 40}
-    steps = cube.plan(counts, bottom=cube.BOTTOM_RUNE, keep_rune=cube.KEEP_RUNE, top=cube.TOP_RUNE, hold=cube.HOLD)
+    steps = cube.plan(counts, keep=5, keep_rune={"Sol": 0, "Shael": 0, "Dol": 0}, top="Ist", hold=frozenset({"Hel"}))
     used = {k for inputs, _ in steps for k in inputs if k in cube.RUNES}
     have = final(counts, steps)
     assert "El" in used and "Io" in used and not used & {"Hel", "Ist", "Gul"}
     assert have["Hel"] > 4 and have["Dol"] < 3 and have["Thul"] >= 5 and have["Amn"] >= 5
     assert have["Ist"] > 3 and have.get("Gul", 0) == 0
+
+
+def test_default_plan_keeps_fifteen_of_every_rune():
+    """Stephen 2026-12-04: no stopping runes and no zero-keep runes any more; every rune keeps 15."""
+    counts = {"Thul": 75, "Amn": 30, "Sol": 2, "Shael": 2, "Dol": 2, "Hel": 20, "Ist": 18, "Gul": 14,
+              "Chipped Topaz": 40, "Chipped Amethyst": 40, "Chipped Diamond": 40, "Sapphire": 40}
+    steps = cube.plan(counts, bottom=cube.BOTTOM_RUNE, keep_rune=cube.KEEP_RUNE, top=cube.TOP_RUNE, hold=cube.HOLD)
+    used = {k for inputs, _ in steps for k in inputs if k in cube.RUNES}
+    have = final(counts, steps)
+    assert {"Thul", "Amn", "Hel", "Ist"} <= used and not used & {"Sol", "Shael", "Dol", "Gul"}
+    assert (have["Thul"], have["Hel"], have["Ist"]) == (15, 17, 16) and have["Amn"] >= 15
+    assert have["Io"] == 1 and have["Gul"] == 15
 
 
 def test_gem_short_skips_held_runes():
