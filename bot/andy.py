@@ -54,6 +54,8 @@ def hops(bot, route: str) -> None:
 
 
 class AndyFight:
+    doubt_life = 0.6  # not killed, but her bar last read below this: she may have died out of sight, loot anyway
+
     def __init__(self, bot, say=log.info) -> None:
         self.bot, self.say = bot, say
         self.sk = bot.cfg["hotkeys"]["skills"]
@@ -464,6 +466,8 @@ class HammerFight(AndyFight):
     death_hops = 1    # her death burst is a Nightmare one
     death_wait = 3.0
     lost_dead = 0.70  # hammers take ~40 % of her life in 2 s (12-04 04:29: 0.96 -> 0.56, never seen again, 150 s clock)
+    doubt_life = 1.01  # loot after every fight not counted as a kill: 12-04 08:21 her bar read 0.88, then she died out
+                       # of sight (Stephen watched the kill) and the clock ended the fight with no loot
 
     def step_to(self, x: int, y: int) -> None:
         """Teleport to just short of screen point (x, y) (on top of her the click would be an attack target)."""
@@ -564,7 +568,7 @@ def fight(bot, cls: str = "AndyFight") -> dict:
     log.info("Andariel %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
     if not dead:
         bot.save_failure("andy_not_killed")
-        if f.last is not None and f.life < 0.6:  # hurt and then lost: she may have died out of sight. Look anyway
+        if (f.last is not None or f.doubt_life > 1) and f.life < f.doubt_life:  # she may have died out of sight
             return {"andy": 0, "picked": f.loot()}
         return {"andy": 0, "picked": []}
     return {"andy": 1, "picked": f.loot()}
