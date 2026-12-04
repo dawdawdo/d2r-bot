@@ -463,6 +463,7 @@ class HammerFight(AndyFight):
 
     death_hops = 1    # her death burst is a Nightmare one
     death_wait = 3.0
+    lost_dead = 0.70  # hammers take ~40 % of her life in 2 s (12-04 04:29: 0.96 -> 0.56, never seen again, 150 s clock)
 
     def step_to(self, x: int, y: int) -> None:
         """Teleport to just short of screen point (x, y) (on top of her the click would be an attack target)."""
@@ -483,7 +484,7 @@ class HammerFight(AndyFight):
                 if hit is None or not hit[2]:
                     self.say(f"find: {hit} HP {bot.hp} MP {bot.mp}")  # (her own sightings log with the hammers)
                 self.since_her = 0 if (hit and hit[2]) else self.since_her + 1
-                if self.life <= LOST_DEAD and self.since_her >= 3:
+                if self.life <= self.lost_dead and self.since_her >= 3:
                     self.seen_dead = True
                     self.say(f"her bar last read {self.life:.2f} and is gone for 3 sweeps: dead")
                     return True
