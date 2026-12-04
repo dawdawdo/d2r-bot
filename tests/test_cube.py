@@ -125,7 +125,8 @@ def test_save_counts_floor(tmp_path, monkeypatch):
     from bot import cubing
     (tmp_path / "armory").mkdir()
     (tmp_path / "armory" / "pagedata.json").write_text(json.dumps(
-        {"snap": 2000_000, "runes": {"Lem": 12, "Ist": 1}, "gems": {"gzv": 17, "gfr": 8, "gpv": 42}}))
+        {"snap": 2000_000, "runes": {"Lem": 99}, "gems": {"gzv": 99},  # account-wide totals: not the floor (12-03)
+         "tabs": {"runes": {"Lem": 12, "Ist": 1}, "gems": {"gzv": 17, "gfr": 8, "gpv": 42}}}))
     monkeypatch.setattr(cubing, "ROOT", tmp_path)
     got = cubing.save_counts(1000)
     assert got["Lem"] == 12 and got["Flawless Amethyst"] == 17 and got["Flawed Ruby"] == 8

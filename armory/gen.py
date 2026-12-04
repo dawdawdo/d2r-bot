@@ -10,11 +10,17 @@ GEMN = {'v':'Amethyst','y':'Topaz','b':'Sapphire','r':'Ruby','g':'Emerald','w':'
 GRADE = {'gc':'Chipped ','gf':'Flawed ','gs':'','gl':'Flawless ','gz':'Flawless ','gp':'Perfect '}
 SK = {int(r['*Id']): r['skill'] for r in csv.DictReader(open('xl/skills.txt', encoding='latin-1'), delimiter='\t') if r.get('*Id','').isdigit()}
 runes = {r: 0 for r in RUNES}; gems = {}; mats = {}
+tab_runes = {}; tab_gems = {}  # the Runes / Gems tabs' stacks alone (bot/cubing.py's floor: 2026-12-03 the totals below
+# also count shared pages and every character's items, so the cube planned Sols the tab didn't have and stopped each pass)
 for t in st:
   for it in t['items']:
-    k = c(it['code']); n = it.get('advanced_stash_stack_size'); n = 1 if n is None else n
-    if k[0] == 'r' and k[1:].isdigit(): runes[RUNES[int(k[1:]) - 1]] += n
-    elif k[:2] in GEMP and k[2:] in GEMN: gems[k] = gems.get(k, 0) + n
+    k = c(it['code']); n = it.get('advanced_stash_stack_size'); stacked = n is not None; n = 1 if n is None else n
+    if k[0] == 'r' and k[1:].isdigit():
+      runes[RUNES[int(k[1:]) - 1]] += n
+      if stacked: tab_runes[RUNES[int(k[1:]) - 1]] = tab_runes.get(RUNES[int(k[1:]) - 1], 0) + n
+    elif k[:2] in GEMP and k[2:] in GEMN:
+      gems[k] = gems.get(k, 0) + n
+      if stacked: tab_gems[k] = tab_gems.get(k, 0) + n
     elif k in MATS: mats[k] = mats.get(k, 0) + n
 for x in o:
   if x['loc'].startswith('Shared'): continue
@@ -190,7 +196,8 @@ for f in sorted(glob.glob('saves/*.json')):
   chars.append(dict(n=b[:-5], c=ch.get('class', ''), lv=ch.get('level', 0), ws=int(ch.get('weapon_switch') or 0),  # ws 1 = set II up
                     sp=int(st.get(5) or 0), ap=int(st.get(4) or 0)))
   snap = max(snap, ch.get('last_save_time') or 0)
-old.update(items=items, minor=minor, runes=runes, gems=gems, mats=mats, chars=chars, snap=snap * 1000)
+old.update(items=items, minor=minor, runes=runes, gems=gems, mats=mats, chars=chars, snap=snap * 1000,
+           tabs={'runes': tab_runes, 'gems': tab_gems})
 old['farm']['Stone of Jordan'] = ['+1 to all skills', 'Adds 1-12 lightning damage', '+20 to mana', 'Increase max mana 25%']
 json.dump(old, open('pagedata.json', 'w'), separators=(',', ':'))
 print(len(items), 'items ·', {k: v for k, v in runes.items() if v}, '·', len(chars), 'characters')

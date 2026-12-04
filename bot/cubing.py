@@ -157,24 +157,50 @@ GEM_COLOR_CODE = {"Amethyst": "v", "Topaz": "y", "Sapphire": "b", "Emerald": "g"
 
 
 def save_counts(since: float) -> dict[str, int]:
-    """Rune and gem counts from the save file (armory/pagedata.json, built from the session-start backup), if that
-    save is newer than `since` (the last cube): nothing but cubing lowers them, so they're a floor for what the
-    tabs hold. {} if older or unreadable. (2026-11-17: the tab read Lem 12 as 2, the leading 1 lost on the icon.)"""
+    """Rune and gem counts of the Runes / Gems tabs from the save file (armory/pagedata.json `tabs`, built from the
+    session-start backup), if that save is newer than `since` (the last cube): nothing but cubing lowers them, so
+    they're a floor for what the tabs hold. {} if older, unreadable, or without `tabs`. (2026-11-17: the tab read Lem
+    12 as 2, the leading 1 lost on the icon. 2026-12-03: the whole-account totals were used here; runes on shared pages
+    or in a character's inventory made the plan want Sols the tab didn't have, and every pass stopped at that step.)"""
     import json
     try:
         d = json.loads((ROOT / "armory" / "pagedata.json").read_text())
-        if d["snap"] / 1000 <= since:
+        if d["snap"] / 1000 <= since or "tabs" not in d:
             return {}
-        out = {r: n for r, n in d["runes"].items() if r in cube.RUNES}
+        tabs = d["tabs"]
+        out = {r: n for r, n in tabs.get("runes", {}).items() if r in cube.RUNES}
         for grade, g in GEM_GRADE_CODE.items():
             for color, c in GEM_COLOR_CODE.items():
                 code = "gzv" if (grade, color) == ("Flawless", "Amethyst") else f"g{g}{c}"  # the game's odd one
-                if code in d["gems"]:
-                    out[cube.gem(grade, color)] = int(d["gems"][code])
+                if code in tabs.get("gems", {}):
+                    out[cube.gem(grade, color)] = int(tabs["gems"][code])
         return out
     except Exception as e:
         log.info("cube: no save counts (%s)", e)
         return {}
+
+
+def cube_steps(c, steps) -> tuple[list, int]:
+    """Transmute `steps` in order. A failed step doesn't end the pass (2026-12-01..03: a rune step failing first stopped
+    every pass, and the ~130 gem steps after it never ran): its inputs and output are marked, and later steps that use
+    any of them are skipped, their outputs marked too; the rest go on. A cube that won't empty still stops everything.
+    Returns (steps done, steps skipped)."""
+    done, bad, skipped = [], set(), 0
+    for inputs, out in steps:
+        if bad & set(inputs):
+            bad.add(out)
+            skipped += 1
+            continue
+        ok = c.transmute(inputs, out)
+        if not c.empty_cube():
+            log.warning("cube: %s won't go back to the stash (stack full?); stopping", out)
+            c.bot.save_failure("cube_stuck")
+            break
+        if not ok:
+            bad |= set(inputs) | {out}
+            continue
+        done.append((inputs, out))
+    return done, skipped
 
 
 def cube_stash(bot: Controller) -> int:
@@ -211,21 +237,15 @@ def cube_stash(bot: Controller) -> int:
                                 keep_rune=ccfg.get("keep_rune", cube.KEEP_RUNE)):
         log.info("cube: runes waiting on their gem (runes, gem, gems): %s", short)
     t0 = time.monotonic()
-    done = 0
-    for inputs, out in steps:
-        ok = c.transmute(inputs, out)
-        if not c.empty_cube():
-            log.warning("cube: %s won't go back to the stash (stack full?); stopping", out)
-            bot.save_failure("cube_stuck")
-            break
-        if not ok:
-            break
-        done += 1
+    done_steps, skipped = cube_steps(c, steps)
+    done = len(done_steps)
     after = c.counts()
     want = Counter(before)
-    for inputs, out in steps[:done]:
+    for inputs, out in done_steps:
         want.subtract(inputs)
         want[out] += 1
+    if skipped:
+        log.info("cube: %d step(s) skipped after a failed one (same inputs or its output)", skipped)
     off = {k: (after.get(k, 0), want[k]) for k in want if after.get(k, 0) != want[k]}
     log.info("cube: %d transmute(s) in %.0fs; counts that differ from the plan (read, expected): %s",
              done, time.monotonic() - t0, off or "none")
