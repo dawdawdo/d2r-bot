@@ -641,6 +641,9 @@ class TeachFight(SummonerFight):
     (12-04 16:50: he died to Blizzards aimed at his minions before the sweep ever hovered him, and the fight swept an
     empty platform for 90 s). `cleared`: the fight ended that way."""
     empty_done = 3
+    too_close = 0         # never hop away from him: on his platform he's always near, and 12-04 17:30 one hop away from
+    minion_too_close = 0  # him (seen at 64 %) lost him for the rest of the 120 s
+    lost_dead = 0.70      # seen hurt, then gone for 3 sweeps while she stands on his platform: dead
 
     def __init__(self, bot, aim, say=log.info) -> None:
         super().__init__(bot, Navigator(bot), say)
@@ -650,6 +653,7 @@ class TeachFight(SummonerFight):
 
     def _points(self):
         yield from self.aim
+        self.wide = False  # no whole-view sweeps: 22-28 s each with him lost (12-04 17:30), the platform fits the rings
         yield from super()._points()
 
     def find(self):

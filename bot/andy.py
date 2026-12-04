@@ -210,7 +210,7 @@ class AndyFight:
                 hit = self.find()
                 self.say(f"find: {hit} HP {bot.hp} MP {bot.mp}")
                 self.since_her = 0 if (hit and hit[2]) else self.since_her + 1
-                if self.life <= LOST_DEAD and self.since_her >= 3:
+                if self.life <= getattr(self, "lost_dead", LOST_DEAD) and self.since_her >= 3:
                     # a dead Andariel has no bar to hover: last seen low and gone for 3 sweeps = dead (2026-11-22
                     # 23:38: 1.00 -> 0.21 in 4 s, then never seen again; the fight ran out its clock without looting)
                     self.seen_dead = True
