@@ -243,3 +243,211 @@ def run(bot, limit: float = 150) -> dict:
              bot.hp or 0, bot.mp or 0, nav.odo.pos.round().tolist())
     picked = f.loot()
     return {"summoner": int(dead), "picked": picked, "pos": nav.odo.pos.round().tolist()}
+
+
+# --- Stephen's recorded route (tools/record_route.py --summoner, 2026-12-03) --------------------------------------
+ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "summoner_route"
+CLICK_Y_MAX = 630  # his casts reached y 618 (above the centre HUD bar, which starts ~650): keep them, clamp lower ones
+
+
+def recorded_steps(folder: Path = ROUTE_DIR) -> list[dict]:
+    """The recorded clicks up to his first attack on the Summoner (the first left click after the teleports)."""
+    import json
+
+    steps = json.loads((folder / "route.json").read_text())["steps"]
+    out, teleported = [], False
+    for st in steps:
+        if st["button"] == "right":
+            teleported = True
+        elif teleported:  # a left click after the teleports: he's at the Summoner, attacking
+            break
+        out.append(st)
+    return out
+
+
+def view_offset(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
+    """(dx, dy, response): how far view `b` is shifted from `a` (phase correlation on high-passed half-size grays)."""
+    def prep(f):
+        g = cv2.cvtColor(cv2.resize(f[:560], None, fx=0.5, fy=0.5), cv2.COLOR_BGR2GRAY).astype(np.float32)
+        return g - cv2.GaussianBlur(g, (0, 0), 6)
+    pa, pb = prep(a), prep(b)
+    win = cv2.createHanningWindow(pa.shape[::-1], cv2.CV_32F)
+    (dx, dy), r = cv2.phaseCorrelate(pa, pb, win)
+    return dx * 2, dy * 2, r
+
+
+def replay_route(bot, folder: Path = ROUTE_DIR, shots: Path | None = None) -> list[tuple[float, float, float]]:
+    """Click his recorded casts from the waypoint arrival (same screen points: teleports land where clicked), one at a
+    time. After each, the view is compared with his view after the same step: [(dx, dy, response)] per step."""
+    steps = recorded_steps(folder)
+    tp = bot.cfg["hotkeys"]["skills"]["teleport"]
+    drift = []
+    for st in steps:
+        bot.check()
+        x, y = st["click"]
+        y = min(y, CLICK_Y_MAX)
+        if st["button"] == "right":
+            bot.press(tp)
+            bot.click(int(x), int(y), "right", hover=0)
+            bot.sleep(TP_SETTLE + frame_lag(bot) + 0.25)
+        else:
+            bot.click(int(x), int(y))  # his first step: a walk off the waypoint
+            bot.sleep(0.9)
+        f = bot.capture.grab()
+        ref = cv2.imread(str(folder / st["view"]))
+        d = view_offset(ref, f) if ref is not None and ref.shape == f.shape else (0.0, 0.0, 0.0)
+        drift.append(d)
+        log.info("summoner replay step %d: click (%d, %d) %s; view vs his: (%.0f, %.0f) resp %.2f", st["i"], x, y,
+                 st["button"], *d)
+        if shots is not None:
+            cv2.imwrite(str(shots / f"replay_{st['i']:02d}.jpg"), cv2.resize(f, None, fx=0.5, fy=0.5))
+    return drift
+
+
+# --- following his path by his views (visual teach and repeat, 2026-12-03) ---------------------------------------
+# Replaying his clicks drifted from the first step (his walk off the waypoint, held casts at their own rhythm). His
+# views do better: the shift between two of them (ORB features) is how far he moved, so they chain into his path, every
+# point of which he stood on (walkable). At each stop: which of his views the current view matches (and how far it's
+# shifted from it) says where she is on his path; she teleports to the furthest point of it within reach.
+REACH = 420.0       # screen px per teleport toward his path (our 380 px clicks landed ~445)
+MIN_INLIERS = 15    # matched features agreeing on one shift (his own consecutive views)
+MATCH_INLIERS = 25  # ... for placing her on his path (27-39 were false matches, 12-03 23:15)
+MATCH_SHIFT = 480   # screen px: a hop moves the view at most ~445 px; bigger "shifts" were false matches
+STUCK_HOPS = 3      # the same match and shift this many hops in a row: she can't get closer
+_ORB = None
+
+
+def _orb_prep(f: np.ndarray) -> np.ndarray:
+    if f.shape[1] != 1280:
+        f = cv2.resize(f, (1280, 720))
+    g = cv2.createCLAHE(2.0, (8, 8)).apply(cv2.cvtColor(f[:560], cv2.COLOR_BGR2GRAY))
+    g[:120, 990:] = 0   # area / difficulty text (static: it matched itself at zero shift)
+    g[:95, :120] = 0    # merc portrait
+    g[480:, :250] = 0   # life text, orb top
+    g[480:, 1030:] = 0  # mana text, orb top
+    return g
+
+
+def orb_features(f: np.ndarray):
+    global _ORB
+    if _ORB is None:
+        _ORB = cv2.ORB_create(2000, scaleFactor=1.2, nlevels=6, fastThreshold=10)
+    return _ORB.detectAndCompute(_orb_prep(f), None)
+
+
+def orb_shift(fa, fb) -> tuple[np.ndarray, int] | None:
+    """How far view b's content is shifted from view a's (screen px) and how many features agree; None if too few."""
+    (ka, da), (kb, db) = fa, fb
+    if da is None or db is None or len(ka) < 8 or len(kb) < 8:
+        return None
+    m = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True).match(da, db)
+    if len(m) < 8:
+        return None
+    v = np.array([np.subtract(kb[x.trainIdx].pt, ka[x.queryIdx].pt) for x in m])
+    counts = (np.hypot(v[:, None, 0] - v[None, :, 0], v[:, None, 1] - v[None, :, 1]) < 12).sum(1)
+    best = v[int(np.argmax(counts))]
+    inl = v[np.hypot(*(v - best).T) < 12]
+    return inl.mean(0), int(len(inl))
+
+
+def his_path(folder: Path = ROUTE_DIR) -> tuple[list[np.ndarray], list]:
+    """His positions after each recorded step (screen px from where he started; the camera follows him, so his
+    position moves opposite to the view's shift) and each view's features."""
+    feats = [orb_features(cv2.imread(str(folder / st["view"]))) for st in recorded_steps(folder)]
+    pos = [np.zeros(2)]
+    for a, b in zip(feats, feats[1:]):
+        r = orb_shift(a, b)
+        d = r[0] if r is not None and r[1] >= MIN_INLIERS // 2 else np.zeros(2)
+        pos.append(pos[-1] - d)
+    return pos, feats
+
+
+def follow_path(bot, folder: Path = ROUTE_DIR, max_hops: int = 30, shots: Path | None = None) -> bool:
+    """Teleport along his path (his_path) from the waypoint to his last positions (the Summoner's platform).
+
+    Where she is on his path (q, in his coordinates) is dead-reckoned from her own frames: before and after a hop they
+    overlap a lot, so their ORB shift is how far she moved. His views only correct q when the match agrees with that
+    estimate (12-03 23:20: his views alone matched the arm's repeated walkways, up to ~200 features for unrelated
+    views, and placed her far ahead of where she stood). Every target is a point he stood on. True if she got to his
+    last positions."""
+    pos, feats = his_path(folder)
+    n = len(pos)
+    tp = bot.cfg["hotkeys"]["skills"]["teleport"]
+    f = bot.capture.grab()
+    ff = orb_features(f)
+    q, idx = pos[0].copy(), 0
+    best = max(((j, orb_shift(feats[j], ff)) for j in range(3)), key=lambda t: t[1][1] if t[1] else -1)
+    if best[1] is not None and best[1][1] >= 40:
+        q = pos[best[0]] - best[1][0]
+    log.info("summoner path: start at %s (his view %d)", q.round().tolist(), best[0])
+    blocked = 0
+    for hop in range(max_hops):
+        bot.check()
+        dist = [float(np.hypot(*(p_ - q))) for p_ in pos]
+        idx = max(idx, int(np.argmin(dist[idx:])) + idx)
+        if idx >= n - 5 and min(dist[-5:]) < 120:
+            log.info("summoner path: at his last positions (near his point %d) after %d hops", idx, hop)
+            return True
+        ahead = [m for m in range(idx + 1, n) if dist[m] <= REACH]
+        m = max(ahead) if ahead else min(idx + 1, n - 1)
+        if blocked:  # the last click didn't move her: a nearer point of his (the far one may sit across a gap edge)
+            m = max(idx + 1, m - blocked)
+        target = pos[m] - q
+        if np.hypot(*target) > REACH:
+            target = target / np.hypot(*target) * REACH
+        dx, dy = in_play(float(target[0]), float(target[1]))
+        bot.press(tp)
+        bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)
+        g = bot.capture.grab()
+        fg = orb_features(g)
+        r = orb_shift(ff, fg)
+        moved = -r[0] if r is not None and r[1] >= 20 else np.array([dx, dy]) * 1.17
+        how = "frames" if r is not None and r[1] >= 20 else "assumed"
+        q_dead = q + moved
+        fix = None
+        for j in range(max(0, m - 2), min(n, m + 3)):
+            r2 = orb_shift(feats[j], fg)
+            if r2 is not None and r2[1] >= 25 and np.hypot(*(pos[j] - r2[0] - q_dead)) < 150:
+                if fix is None or r2[1] > fix[2]:
+                    fix = (j, pos[j] - r2[0], r2[1])
+        q = fix[1] if fix else q_dead
+        blocked = blocked + 1 if np.hypot(*moved) < 40 else 0
+        log.info("summoner path: hop %d -> his point %d click (%.0f, %.0f); moved %s (%s); %s; at %s", hop, m, dx, dy,
+                 moved.round().tolist(), how, f"fixed by his view {fix[0]} ({fix[2]} features)" if fix else "no fix",
+                 q.round().tolist())
+        if shots is not None:
+            cv2.imwrite(str(shots / f"path_{hop:02d}.jpg"), cv2.resize(g, None, fx=0.5, fy=0.5))
+        ff = fg
+        if blocked >= 4:
+            log.info("summoner path: blocked 4 hops in a row near his point %d", idx)
+            return idx >= n - 6
+    log.info("summoner path: out of hops")
+    return False
+
+
+JUNCTION_STEP = 7  # his recorded steps from here on start at the junction (his views 5-6 = our 8 SE hops' platform)
+
+
+def replay_from_junction(bot, folder: Path = ROUTE_DIR, shots: Path | None = None) -> int:
+    """The waypoint -> junction leg by our own SE hops (8 clean hops, reliable in every probe), then his recorded casts
+    from the junction on, clicked as he clicked them (same screen points: from the same spot they land where his did;
+    his blocked ones don't move her either). Returns casts made."""
+    nav = Navigator(bot)
+    navigate_route(bot, nav)
+    tp = bot.cfg["hotkeys"]["skills"]["teleport"]
+    done = 0
+    for st in recorded_steps(folder):
+        if st["i"] < JUNCTION_STEP or st["button"] != "right":
+            continue
+        bot.check()
+        x, y = st["click"]
+        y = min(y, CLICK_Y_MAX)
+        bot.press(tp)
+        bot.click(int(x), int(y), "right", hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.25)
+        done += 1
+        if shots is not None:
+            cv2.imwrite(str(shots / f"hybrid_{st['i']:02d}.jpg"), cv2.resize(bot.capture.grab(), None, fx=0.5, fy=0.5))
+    log.info("summoner: %d of his casts replayed from the junction", done)
+    return done

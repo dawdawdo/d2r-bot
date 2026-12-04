@@ -30,8 +30,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from bot.config import ROOT  # noqa: E402
 from bot.controller import Controller  # noqa: E402
-from bot.durance import (AutomapOdometer, StopGraph, ensure_automap, level_now, to_durance2, to_level3,  # noqa: E402
-                         use_style)
+from bot.durance import (AutomapOdometer, StopGraph, automap_shown, ensure_automap, level_now, to_durance2,  # noqa: E402
+                         to_level3, use_style)
 from bot.io import open_backend, open_clicks  # noqa: E402
 from bot.gamesettings import ensure_loot_filter, ensure_options  # noqa: E402
 from bot.lifecycle import create_game, ensure_main_menu, save_and_exit  # noqa: E402
@@ -46,9 +46,9 @@ TASKS = {2: "teleport to the Level 3 stairs and click them",
                    "normally would. Press F9 each time you arrive in a new area",
          "tunnels": "teleport to the Ancient Tunnels entrance and go down. Press F9 as soon as you're inside the "
                     "tunnels, then clear them as you normally would (pick up what you want)",
-         "summoner": "teleport from the Arcane Sanctuary waypoint to the Summoner the way you normally go. Before you "
-                     "attack, hover the mouse over him for a second (his name bar is what the bot will look for), then "
-                     "kill him and pick up what you want"}
+         "summoner": "teleport from the Arcane Sanctuary waypoint to the Summoner. For the bot to replay it: DON'T walk "
+                     "first, use SINGLE right-clicks (don't hold the button), wait ~1 s for each teleport to land before "
+                     "the next, and keep the automap OFF. At the Summoner just press F10 (no need to fight him)"}
 
 
 def start_duriel(bot, players) -> AutomapOdometer:
@@ -132,7 +132,9 @@ def main() -> int:
                             fresh_odo=AutomapOdometer if legs else None)
         clicks.start(rec.on_click, rec.on_release)
         task = "duriel" if args.duriel else "tunnels" if args.tunnels else "summoner" if args.summoner else args.level
-        print(f"\n*** YOUR TURN: {TASKS[task]}. Keep the automap (Tab) on.\n"
+        if args.summoner and automap_shown(bot.capture.grab()):
+            bot.press("tab")  # off: the replay matches views without the overlay (12-03: it fooled the matching)
+        print(f"\n*** YOUR TURN: {TASKS[task]}." + ("" if args.summoner else " Keep the automap (Tab) on.") + "\n"
               "*** Press F10 when you're done (or to give up). F12 = emergency stop.\n", flush=True)
         while not done.is_set():
             if legs and leg.is_set():
