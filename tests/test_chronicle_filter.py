@@ -119,10 +119,11 @@ def test_only_flawless_and_perfect_gems_shown():
 
 
 def test_runes_from_ith_up_shown():
-    """2026-11-25 Stephen: stockpile Tal, Ort, Hel, keep Thul and Amn: Ith (r06) to Zod shown, El-Eth hidden."""
+    """2026-11-25 Stephen: stockpile Tal, Ort, Hel, keep Thul and Amn: Ith (r06) to Zod shown. 2026-12-03: El and Eld too;
+    Tir, Nef, Eth hidden."""
     new = cf.build_filter(old_filter(), SNAP_UNIQUE, SNAP_SET)
-    assert {f"r{i:02d}" for i in range(6, 34)} <= _shown(new)
-    assert not {f"r{i:02d}" for i in range(1, 6)} & _shown(new)
+    assert {f"r{i:02d}" for i in range(6, 34)} | {"r01", "r02"} <= _shown(new)
+    assert not {"r03", "r04", "r05"} & _shown(new)
     assert "Show Pul and higher runes" not in [r["name"] for r in new["rules"]]
 
 
