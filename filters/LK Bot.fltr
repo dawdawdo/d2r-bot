@@ -9,9 +9,9 @@
             "equipmentRarity": [
                 "rare",
                 "lowQuality",
-                "unique",
-                "set",
                 "magic",
+                "set",
+                "unique",
                 "hiQuality",
                 "normal"
             ]
@@ -38,11 +38,11 @@
                 "r07",
                 "vps",
                 "r02",
-                "r13",
                 "r18",
+                "r13",
                 "r11",
-                "r01",
                 "hp4",
+                "r01",
                 "r03",
                 "r09",
                 "r20",
@@ -64,7 +64,7 @@
         },
         {
             "name": "Hide gems",
-            "enabled": true,
+            "enabled": false,
             "ruleType": "hide",
             "filterEtherealSocketed": false,
             "itemCategory": [
@@ -81,12 +81,12 @@
                 "glg",
                 "gfy",
                 "gpg",
-                "skl",
                 "gzv",
-                "gfb",
-                "gpy",
-                "gly",
+                "skl",
                 "gpr",
+                "gly",
+                "gpy",
+                "gfb",
                 "gsv",
                 "gcg",
                 "gfg",
@@ -135,26 +135,18 @@
             ]
         },
         {
-            "name": "Show Tal Rasha Lidless Eye",
-            "enabled": true,
-            "ruleType": "show",
-            "filterEtherealSocketed": false,
-            "equipmentRarity": [
-                "set"
-            ],
-            "equipmentItemCode": [
-                "oba"
-            ]
-        },
-        {
             "name": "Show charms",
             "enabled": true,
             "ruleType": "show",
             "filterEtherealSocketed": false,
+            "equipmentItemCode": [
+                "cm1",
+                "cm3"
+            ],
             "itemCode": [
                 "cm1",
-                "cm3",
-                "cm2"
+                "cm2",
+                "cm3"
             ]
         },
         {
@@ -173,10 +165,10 @@
                 "gpy",
                 "glw",
                 "glg",
-                "gpg",
                 "gpv",
-                "skz",
-                "glr"
+                "gpg",
+                "glr",
+                "skz"
             ]
         },
         {
@@ -185,27 +177,39 @@
             "ruleType": "show",
             "filterEtherealSocketed": false,
             "itemCode": [
-                "gcv",
-                "gcw",
-                "gcg",
-                "gcr",
-                "gcb",
-                "gcy",
+                "gfg",
+                "gsw",
+                "gsb",
                 "gfv",
                 "gfw",
-                "gfg",
-                "gfr",
-                "gfb",
-                "gfy",
-                "gsv",
-                "gsw",
-                "gsg",
-                "gsr",
-                "gsb",
-                "gsy",
-                "skc",
                 "skf",
-                "sku"
+                "gfr",
+                "gfy",
+                "gcb",
+                "gcv",
+                "gsg",
+                "gsy",
+                "gcy",
+                "gsr",
+                "gfb",
+                "sku",
+                "gsv",
+                "gcw",
+                "skc",
+                "gcr",
+                "gcg"
+            ]
+        },
+        {
+            "name": "Show cracked Archon Plate",
+            "enabled": true,
+            "ruleType": "show",
+            "filterEtherealSocketed": false,
+            "equipmentRarity": [
+                "lowQuality"
+            ],
+            "equipmentItemCode": [
+                "utp"
             ]
         },
         {
@@ -213,6 +217,9 @@
             "enabled": true,
             "ruleType": "show",
             "filterEtherealSocketed": false,
+            "equipmentItemCode": [
+                "jew"
+            ],
             "itemCode": [
                 "jew"
             ]
@@ -230,15 +237,62 @@
             ]
         },
         {
-            "name": "Show missing set jewelry",
+            "name": "Show magic amulets",
+            "enabled": true,
+            "ruleType": "show",
+            "filterEtherealSocketed": false,
+            "equipmentRarity": [
+                "magic"
+            ],
+            "equipmentCategory": [
+                "amule"
+            ]
+        },
+        {
+            "name": "Show target rings (SoJ)",
+            "enabled": true,
+            "ruleType": "show",
+            "filterEtherealSocketed": false,
+            "equipmentRarity": [
+                "unique"
+            ],
+            "equipmentCategory": [
+                "rings"
+            ]
+        },
+        {
+            "name": "Show target uniques",
+            "enabled": true,
+            "ruleType": "show",
+            "filterEtherealSocketed": false,
+            "equipmentRarity": [
+                "unique"
+            ],
+            "equipmentItemCode": [
+                "lbt",
+                "pa9",
+                "uap",
+                "uhb",
+                "uhm",
+                "ulg",
+                "umc",
+                "usk",
+                "xlb",
+                "xtb",
+                "xvb",
+                "zhb"
+            ]
+        },
+        {
+            "name": "Show target set items",
             "enabled": true,
             "ruleType": "show",
             "filterEtherealSocketed": false,
             "equipmentRarity": [
                 "set"
             ],
-            "equipmentCategory": [
-                "amule"
+            "equipmentItemCode": [
+                "xtb"
             ]
         },
         {
@@ -250,95 +304,53 @@
                 "unique"
             ],
             "equipmentItemCode": [
-                "6hx",
                 "6l7",
                 "6lw",
                 "6rx",
                 "6ws",
-                "7b7",
                 "7bk",
                 "7bl",
-                "7br",
                 "7cr",
                 "7fl",
                 "7gd",
                 "7gi",
-                "7gl",
                 "7gm",
                 "7gw",
                 "7ha",
                 "7kr",
                 "7ls",
                 "7lw",
-                "7m7",
                 "7p7",
                 "7pa",
                 "7s7",
-                "7sb",
                 "7sc",
-                "7ts",
                 "7wa",
                 "7wc",
                 "7wh",
                 "7ws",
-                "8l8",
-                "8lb",
-                "8lw",
-                "8rx",
                 "8ws",
-                "92a",
-                "9b9",
-                "9ba",
-                "9bt",
-                "9dg",
-                "9gd",
-                "9gi",
-                "9gm",
                 "9gs",
-                "9gw",
                 "9m9",
-                "9ma",
-                "9mp",
-                "9mt",
-                "9p9",
-                "9qs",
                 "9sc",
-                "9tw",
                 "9vo",
-                "9wc",
                 "9wn",
-                "9ws",
                 "9yw",
-                "am7",
                 "am9",
-                "amb",
                 "amd",
                 "amf",
                 "bac",
                 "bad",
                 "bae",
-                "bsd",
-                "bsh",
                 "buc",
                 "ci3",
                 "clb",
-                "cst",
-                "dgr",
-                "drb",
                 "dre",
-                "fla",
-                "ghm",
                 "hax",
-                "hla",
-                "lbw",
                 "lea",
                 "lgl",
-                "lst",
-                "mac",
                 "nef",
                 "obf",
                 "pa9",
-                "pac",
                 "pae",
                 "qui",
                 "sbw",
@@ -347,23 +359,17 @@
                 "uar",
                 "uh9",
                 "uhb",
-                "uhg",
                 "uhm",
                 "uit",
-                "ulc",
                 "uld",
                 "ulm",
                 "umg",
-                "uml",
-                "upk",
                 "urn",
                 "utb",
                 "utc",
-                "uts",
                 "uul",
                 "uvb",
                 "uvc",
-                "uvg",
                 "vip",
                 "wac",
                 "wae",
@@ -371,19 +377,12 @@
                 "wnd",
                 "wst",
                 "xcl",
-                "xhb",
                 "xhl",
                 "xhm",
                 "xmb",
-                "xml",
-                "xow",
                 "xtb",
                 "xtg",
-                "xts",
-                "ywn",
-                "zhb",
-                "ztb",
-                "zvb"
+                "ywn"
             ]
         },
         {
@@ -405,20 +404,12 @@
                 "lbl",
                 "lbt",
                 "lea",
-                "lgl",
                 "lrg",
-                "ne9",
                 "paf",
-                "qui",
-                "sml",
                 "uar",
                 "uh9",
-                "uhm",
-                "ult",
                 "uth",
-                "vbt",
-                "xml",
-                "ztb"
+                "vbt"
             ]
         },
         {
@@ -427,11 +418,6 @@
             "ruleType": "show",
             "filterEtherealSocketed": false,
             "itemCode": [
-                "r01",
-                "r02",
-                "r03",
-                "r04",
-                "r05",
                 "r06",
                 "r07",
                 "r08",
@@ -471,11 +457,10 @@
                 "normal"
             ],
             "equipmentItemCode": [
-                "7br",
                 "7wc",
                 "9wc",
                 "ci3",
-                "uit",
+                "crs",
                 "utp"
             ]
         },
@@ -488,11 +473,10 @@
                 "normal"
             ],
             "equipmentItemCode": [
-                "7br",
                 "7wc",
                 "9wc",
                 "ci3",
-                "uit",
+                "crs",
                 "utp"
             ]
         },
@@ -518,6 +502,39 @@
             ],
             "equipmentItemCode": [
                 "ci3"
+            ]
+        },
+        {
+            "name": "Show Chronicle RW bases",
+            "enabled": true,
+            "ruleType": "show",
+            "filterEtherealSocketed": false,
+            "equipmentRarity": [
+                "normal"
+            ],
+            "equipmentItemCode": [
+                "hbw"
+            ]
+        },
+        {
+            "name": "Show socketed Chronicle RW bases",
+            "enabled": true,
+            "ruleType": "show",
+            "filterEtherealSocketed": true,
+            "equipmentRarity": [
+                "normal"
+            ],
+            "equipmentItemCode": [
+                "hbw"
+            ]
+        },
+        {
+            "name": "Hide capped essences",
+            "enabled": true,
+            "ruleType": "hide",
+            "filterEtherealSocketed": false,
+            "itemCode": [
+                "tes"
             ]
         }
     ]

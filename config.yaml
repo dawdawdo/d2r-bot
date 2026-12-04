@@ -2,18 +2,37 @@
 
 game:
   window_title: "Diablo II: Resurrected"   # verify in M1
-  exe: "C:\\Program Files (x86)\\Diablo II Resurrected\\D2R.exe"  # direct launch, no Battle.net (verify)
+  exe:   # per platform (sys.platform)
+    win32: "C:\\Program Files (x86)\\Diablo II Resurrected\\D2R.exe"  # direct launch, no Battle.net
+    # GLaDOS: Steam shortcut (the Battle.net launcher, saved login) -> Battle.net.exe --exec="launch OSI"
+    # in the same Proton prefix (bot/io/linux.py launch_game). OSI = D2R's Battle.net product code.
+    # 2026-11-28: Proton 11.0 (stable) was tried for the automap that draws nothing new: same result, back to Experimental.
+    # The Steam shortcut's compat tool must match this (config.vdf CompatToolMapping 3949906016).
+    linux: {steam_appid: 3949906016, proton: "Proton - Experimental", product: OSI}
   resolution: [1280, 720]                   # client area, windowed; verify in M1
+  # Gamma applied to captured frames (1.0 = none). GLaDOS needs none once D2R's own Brightness is at max
+  # (Settings "GammaHD" 3200; Settings.json isn't synced): raw frames then match the Windows fixtures.
+  # A capture-side 0.70 was tried first (2026-11-08): it can't lift shadows without lifting tooltip boxes,
+  # and LK chest tooltips merged into the dark scenery.
+  capture_gamma: {win32: 1.0, linux: 1.0}
+  # Extra wait after each mouse move / before every click: Proton shows a hover ~115 ms after the move,
+  # the code's waits (0.07-0.09 s) were tuned on Windows. Without it LK chests got Glacial Spike, not a click.
+  input_lag: {win32: 0.0, linux: 0.05}
+  # Extra wait for a teleport to land on screen, on top of nav/lk TP_SETTLE. tools/tp_rate.py on GLaDOS,
+  # VSync on: 0.30 s 10/10, 0.20 s 4/10. VSync OFF (now set on GLaDOS): 0.25/0.20 s 16/16, 0.16 s 9/16.
+  # Windows: 0.15 s 10/10. Short settles made Durance hops look "stuck".
+  frame_lag: {win32: 0.0, linux: 0.08}
   difficulty: hell
   character: Blizzaga
   route: blizzaga_hell                      # maps/<route>/route.yaml
   players: 7                                # /players N once per session (monsters weaker, chest loot same)
   meph_players: 1                           # /players before Level 3 (Stephen 2026-11-01); LK stays at players
-  act4_exit: true                           # end clean runs in Act 4: next game spawns 1.6 s from the WP (A3: ~12 s)
-  skip_terror: false                        # true = wait out a terrorized LK at the menu. Off 2026-11-03 (Stephen: she should handle it)
 
 paths:
-  save_dir: "%USERPROFILE%\\Saved Games\\Diablo II Resurrected"
+  save_dir:   # per platform (sys.platform)
+    win32: "%USERPROFILE%\\Saved Games\\Diablo II Resurrected"
+    # GLaDOS: D2R runs under Proton as a non-Steam game (compatdata id 3949906016)
+    linux: "~/.steam/debian-installation/steamapps/compatdata/3949906016/pfx/drive_c/users/steamuser/Saved Games/Diablo II Resurrected"
   backups: backups
   logs: logs
   raw_frames: fixtures/raw
@@ -36,9 +55,16 @@ hotkeys:
   show_items: alt
   inventory: b
 
+recording:  # training data for the learned-perception plan (fixtures/raw/sampled, fixtures/raw/danger); watch only
+  enabled: true
+  frame_every_s: 10      # one 640x360 frame this often while out of town
+  frame_daily_cap: 3000
+  calm_p: 0.0005         # per guard tick: chance to save a calm 5 s window (contrast for chickens/deaths)
+  det_daily_cap: 300     # detector auto-labels (fixtures/raw/det) per class per day: chest, chest_open, bonfire, town_wp, lk_wp
+
 safety:
   chicken_hp_pct: 50
-  potion_hp_pct: 70
+  potion_hp_pct: 60   # was 70 (2026-11-20 Stephen: drink later; belt dry, ~62 drunk vs 28 found)
   potion_mp_pct: 25    # was 45 (2026-10-26 morning): burned all 98 stash rejuvs in a few hours
   potion_cooldown_s: 1.5
   es_broken_mp_pct: 8  # chicken if mana < 8% AND life < 75% (shield gone under attack)
@@ -74,8 +100,11 @@ risk_levels:
 
 meph:                   # the Mephisto task (bot/tasks/meph.py, moat trick from the dock)
   spot: south           # south = the bottom bank (Stephen's spot, no Council hunt); dock = the north-east dock
-  buy_mana: false       # true = fill empty belt columns with Ormus mana potions (option C). Off 2026-11-02: the Materials
+  buy_mana: false       # NEVER (Stephen 2026-11-08: red/blue potions aren't useful; don't buy, the belt's are drunk in town)
+                        # true = fill empty belt columns with Ormus mana potions (option C). Off 2026-11-02: the Materials
                         # rejuv stack is full (99) and spares were being dropped; rejuvs fix life AND mana (Mana Burn)
+  buy_mana_when_dry: false  # true = stash out of rejuvs: buy at Ormus and keep killing him instead of LK refill runs.
+                            # Stephen 2026-11-08: no, "do LK runs until she stocks up again. Then go back to Mephisto"
   fight_parked: true    # fight him in the top centre instead of giving up the game (2026-11-03 test: bot/meph.py)
   timeout_s: 420        # Durance 2 waypoint -> kill -> loot (300 cut a fight at 48%, 2026-11-02)
   safety:               # replaces `safety` keys during the fight (chicken_hp_pct: see risk_levels; 74% light res)
@@ -83,20 +112,96 @@ meph:                   # the Mephisto task (bot/tasks/meph.py, moat trick from 
     potion_hp_pct: 60
     potion_mp_pct: 50
 
+mf:
+  # bot/mf.py reads the character's MF from the session-start save backup. A task below its minimum is swapped for
+  # LK (the Bot page says why) until Stephen puts the MF gear on. Setups (2026-11-11): ~0 % cows/bases, ~280 % Meph.
+  min: {meph: 200, andy: 200}  # andy: her MF set (Shako, Chance Guards, Oculus, Gheed's) reads 222 % (2026-11-23)
+
+andy:                  # Andariel task (bot/tasks/andariel.py, bot/andy.py)
+  timeout_s: 420       # waypoint -> Level 4 -> kill -> loot: the run's deadline (360 -> 420 with the 210 s fight limit, 2026-11-24)
+  players: 1           # /players for her (Stephen 2026-11-22: players 1, don't bother with 3)
+  safety: {chicken_hp_pct: 55, potion_hp_pct: 75}  # her poison keeps ticking: fell to 17-18 % past a 35 % chicken
+                                                   # (11-22), and to 2 % from 91 % in the MF set (11-23 07:31)
+
+countess:              # The Countess (bot/tasks/countess.py, bot/countess.py)
+  timeout_s: 420
+  fight_s: 210
+  players: 1           # 2026-12-01: overnight at the session's players 7 (her HP x4): 24 kills, 30 misses (not dead
+                       # in 210 s), 38 chickens in 120 runs. Key chance 7.1 % at players 1 vs 9.8 % at 7 (per kill)
+
+baal:                  # Baal task (bot/tasks/baal.py, bot/baal.py; in progress)
+  character: Smoked    # Stephen's Hammerdin (2026-11-27): Blizzaga can't hold the throne room (profiles.Smoked below)
+  timeout_s: 600
+  players: 1           # 2026-11-26: the 22:29 throne probe ran at LK's players 7 (left over) and the waves killed her in
+                       # ~8 s; at players 1 (21:20) she held ~20 s. Probes set it too (bot.town.set_players)
+
+# Other characters (bot/config.py apply_profile): merged over this file when a session plays them (a task's
+# `character`, or D2R_CHARACTER=<name> for tools). hotkeys.skills and inventory.protected are replaced whole.
+profiles:
+  Smoked:              # Paladin, Blessed Hammer (respec 2026-11-27), Enigma for Teleport, Act 2 merc with Insight
+    game: {route: smoked_hell}       # his own map seed: maps/smoked_hell/ (Worldstone Keep learned for him)
+    hotkeys:
+      # as Stephen set them (save 2026-11-27 11:44; slots 5-8 = a s d e, same key bindings as Blizzaga's)
+      skills: {concentration: a, teleport: s, redemption: d, holy_shield: e}
+      hammer: left                   # Blessed Hammer is his LEFT skill: shift + left click casts it in place
+      aura: concentration            # on the right while fighting (auras only work from the right slot)
+      buffs: [holy_shield]
+      warcries: []                   # no Call to Arms
+      main_weapon_set: 2             # II = Heart of the Oak + Spirit Rondache (Stephen 2026-11-28). His save (12:13) has
+                                     #   them in the switch slots with set II up; set I = Spirit sword + the 40-res Rondache
+    inventory: {protected: []}       # his charms etc.: protected from his session-start save (run.protect_own_items)
+    safety: {es_broken_mp_pct: 0}    # no Energy Shield: low mana is just low mana (Blizzaga's ES chicken would misfire)
+
+tunnels:               # Ancient Tunnels task (bot/tunnels.py)
+  timeout_s: 420       # waypoint -> trap door -> farm; the run's deadline
+  farm_s: 240          # time spent inside the tunnels
+
+pit:                   # The Pit task (bot/tasks/pit.py)
+  timeout_s: 480       # waypoint -> Tamoe -> entrance -> farm; the run's deadline
+  farm_s: 240          # time spent inside
+
 loot:
   # The in-game filter (filters/LK Bot.fltr) hides everything except what docs/loot.md lists; the bot then picks up
   # visible labels of these colors. Which uniques and sets show is decided only there, per base code:
   # tools/chronicle_filter.py regenerates it from the Chronicle. No item list to keep in step here.
   filter_name: "LK Bot"
+  rw_targets_active: 1     # Chronicle runeword bases shown at once (bot/rw_targets.py QUEUE; Stephen 2026-11-25: a few at a time)
+  rw_target_cap: 2         # ...and only while the stash holds fewer unused copies than this
   chronicle_tables: 'D:/Google_Drive/Projects/D2R_Bot_20260314/Codebase/armory_tools/scanbundle.tgz'
-  pick: [rune, unique, set, magic]  # magic = blue labels that say "Charm"
+  pick: [rune, unique, set, gray]  # gray = socketed/eth bases; charms ("magic"): features.charms
   supplies: [rejuv, key]          # white labels picked when needed (belt slot empty / keys < keys_full)
-  rejuv_spares: true             # also pick rejuvs with the belt full, for the stash (Stephen 2026-11-02: fine)
-  pick_white_other: true         # white labels that aren't keys/rejuvs = gems, skulls, runeword bases (filter rules)
+  gold_max_picks: 8
+  gold_max_dist: 260             # px (|dx|+|dy|) from her: farther piles are left (walks into the pack)
+  gold_min_hp: 90                # stop picking gold below this life, or when life drops 5 / mana (energy shield) 10
+  gold_hp_drop: 5                #   points during the gold picks (2026-11-20: gold made chickens ~4% -> ~25%)
+  gold_mp_drop: 10
+
+# Run extras, one switch each (Stephen 2026-11-20: find the balance of loot vs time and safety). bot/config.py
+# FEATURES maps each onto the setting the code reads. Restart the bot (site stop/start) after a change.
+features:
+  gold_pickup: true      # chest gold piles after the items. Off 11-20..11-25 to rebuild rejuvs (on again 11-25 09:00, refill done:
+                         #   Stephen wants every tab full, and LK gold blocks pay Andariel's merc). Chickens ~4% -> ~25% with it on (11-20)
+                         #   (loot.gold_*: distance / under-attack limits when on). Stephen wants every tab full eventually
+  gold_deposit: true     # carrying the max -> deposit at the stash: the shared pile, then personal (one pile each), keep 200k
+  weapon_racks: false    # click the Weapon Rack in both NE huts (~4 s/run). Off 11-20: 489 clicks, nothing wanted
+                         #   (weapons only; 11,840 chests gave no white bases either)
+  armor_stands: true     # the Armor Stand NE of each west hut (found 2026-11-21): teleport below it after nw_deep, click
+  gems_and_bases: true   # white labels that aren't keys/rejuvs: gems, skulls, runeword bases (the filter picks which)
+  charms: false          # blue labels that say "Charm". Off 2026-11-28: too many to sort, and the step that dropped junk
+                         #   ones took the wrong items (cube, TP tome, a skiller); on again only with stash-all
+  spare_rejuvs: true     # rejuvs with the belt full go to the stash (Materials tab)
+  war_cries: true        # BO/BC on arrival in LK (~4 s; more life and mana)
+  cube: true             # cube runes/gems up on the way through town (cube.every_hours)
+  act4_exit: true        # end clean runs in Act 4: next game spawns 1.6 s from the WP (A3: ~12 s)
+  wait_out_terror: false # true = wait out a terrorized LK at the menu (off 11-03: she handles it)
+  skip_huts: []          # LK chest targets to leave out: east_ne east_nw east_nw_deep west_ne west_nw west_nw_deep
+  save_rejuvs: 20        # LK-only sessions with the stash out of rejuvs: no drinking in runs (flee/chicken instead) until
+                         #   this many more are stashed (0 = off). 11-20: ~4 rejuvs per 100 chests, she drank ~2x that
 
 # Named click points, client coords at 1280x720. Verified live 2026-10-25.
 ui:
   play: [640, 640]
+  offline_tab: [1184, 34]      # character list tab; D2R opens on Online when started through Battle.net (GLaDOS)
   difficulty_normal: [636, 300]
   difficulty_nightmare: [636, 346]
   difficulty_hell: [636, 390]
@@ -105,6 +210,16 @@ ui:
   wp_lower_kurast: [190, 314]  # waypoint panel, Act III tab (default when in A3)
   wp_tab_act3: [224, 90]       # waypoint panel act tabs (live 2026-10-27); the panel opens on the current act
   wp_tab_act4: [292, 90]
+  wp_tab_act2: [156, 90]       # tools/visit_act.py TAB_X (68 px apart)
+  wp_lost_city: [190, 362]     # Act II tab, 6th entry (verified 2026-11-13)
+  wp_arcane_sanctuary: [190, 458]  # Act II tab, 8th entry (pitch 48 from Lost City; to verify live): the Summoner
+  wp_tab_act1: [88, 90]
+  wp_black_marsh: [190, 314]   # Act I tab, 5th entry (same pitch as the other tabs): next to Tamoe Highland (the Pit)
+  wp_outer_cloister: [190, 362]  # Act I tab, 6th entry: Monastery Gate -> Tamoe Highland the other way
+  wp_jail_1: [190, 410]        # Act I tab, 7th entry (pitch 48; automap test 2026-11-28)
+  wp_catacombs_2: [190, 506]   # Act I tab, 9th (last) entry: Catacombs Level 2 (Andariel); pitch 48 like wp_durance_2
+  wp_tab_act5: [360, 90]       # act tabs 68 px apart (Act I 88 ... Act IV 292)
+  wp_worldstone_2: [190, 506]  # Act V tab, 9th (last) entry: Worldstone Keep Level 2 (Baal), as wp_catacombs_2
   wp_town: [240, 128]          # first entry of a tab = its town (Kurast Docks, Pandemonium Fortress)
   wp_durance_2: [240, 508]     # Act III tab, last entry: Durance of Hate Level 2
   exit_game: [165, 430]        # main menu "Exit Diablo II"
@@ -112,6 +227,8 @@ ui:
 # M3: walking route from the new-game spawn (by Meshif) to the waypoint, recorded 2026-10-25.
 town:
   refill_rejuvs: 40     # stash dry in a boss session: LK until this many are stashed, then bosses again (0 = off)
+  merc_revive_gold: 50000       # a revive (Act 1 Kashya / Act 3 Asheara); she failed one carrying 49.5k (2026-11-24)
+  gold_block_until: 500000      # merc tasks (Andariel): below a revive's gold, LK until this much, then the task again
   route: [[1180, 330], [773, 170], [900, 160], [1050, 170], [810, 250], [1180, 420], [1150, 200]]
   # View displacement of each leg by odometry (median of clean runs 2026-10-26): walk_chain walks these
   # without stopping. Remove to go back to leg-by-leg walking.
@@ -140,14 +257,19 @@ town:
   keys_pick_below: 8             # pick keys from chests only below this estimate (drops are stacks of several)
   hratli:                        # legs after the Ormus legs: E across the plaza, SE bridge, landing, NE bridge
     route: [[1000, 560], [1150, 380], [1040, 480], [900, 470], [860, 510], [900, 540], [1118, 262], [880, 220], [1000, 170]]
+    # each leg's view displacement (median of the 3 walks that reached him, 11-23..25; they agree within ~2 px but the
+    # first and the last): the chained walk steers by odometry, the click-by-click walk failed ~18 of 22 since 11-23
+    route_disp: [[96, 29], [442, 29], [441, 124], [288, 124], [268, 153], [269, 154], [499, -96], [307, -115], [153, -58]]
     region: [600, 60, 500, 300]  # where Hratli stands at the end of the route
+    near: [690, 256]             # where he stood after the chained walk (2026-11-25 08:42): hover there first
     trade_offset: [37, 58]       # "Trade/Repair" relative to the npc_hratli.png match
     repair_all: [362, 516]       # trade window: right anvil button ("Repair all equipment")
     misc_tab: [370, 77]          # trade window tabs: Armor, Weapons, Weapons, Misc
     key: [395, 110]              # Misc tab: Key (shift+right-click buys a stack)
   asheara:                       # merc revive. Legs after the Ormus legs: NW along the boardwalk into her hut
     route: [[640, 100], [420, 180], [340, 200], [300, 200], [330, 190], [410, 135]]
-    region: [300, 120, 500, 260]   # where she wanders inside the hut at the end of the route
+    region: [300, 120, 620, 420]   # where she wanders inside the hut at the end of the route (2026-11-23: she stood at
+                                   # y 440 when the walk stopped short; the old [300,120,500,260] missed her)
     resurrect_offset: [38, 53]     # "Resurrect <merc>" relative to the npc_asheara.png match (dialog line 2)
   merc_region: [0, 0, 78, 74]    # merc portrait (top-left) shows only while the merc is alive
 
@@ -166,25 +288,35 @@ stash:
   gold_button: [167, 533]       # shared tab: the gold amount under the grid opens "Withdraw" (live 2026-11-01)
   withdraw_ok: [577, 387]
   withdraw_gold: 200000         # Blizzaga carries ~0 and her own stash ~18k; a merc revive costs 50k
+  keep_gold: 200000             # deposit = everything in, this much back out (Stephen 2026-11-19: stash at the max, keep 200k)
+  deposit_after_picks: 200      # backstop; the deposit is due once gold piles stay under her (carrying the max, lk._gold_at_feet)
+  deposit_retry_hours: 6        # both stashes full: no gold picking; try depositing again after this long
   personal_tab: [70, 70]        # stowaway: charms (blue tooltip name) go to Blizzaga's own page
   gems_tab: [190, 70]
 
 # Cubing at the stash (bot/cubing.py, bot/cube.py; Stephen 2026-11-07): keep 5 of each lower gem and rune,
 # runes up through Fal; gems that rune recipes take are saved for them
 cube:
-  enabled: true
   every_hours: 6                # on the way through town, once this long after the last time
   keep: 5
-  top_rune: Fal
+  gem_keep: 0                   # rune recipes may use their gem (Chipped Amethyst for Amn...) down to none: runes first, then gems (Stephen 2026-11-09)
+  gem_reserve: 10               # gem -> next grade keeps 10 of every gem (color + grade); rune recipes may still use them to 0 (Stephen 2026-11-17)
+  bottom_rune: El               # Stephen 2026-12-01: "include everything up to Hel" (11-25 to 12-01 Ith; 11-21 to 11-25 Amn)
+  hold: [Hel]                   # Stephen 2026-12-01: Hel and Ist are the stopping runes "for now": El..Dol cube into Hel,
+  top_rune: Ist                 # Io..Mal into Ist; neither is ever an input (11-25 to 12-01 Tal, Ort, Thul, Amn were held)
+  keep_rune: {Sol: 0, Shael: 0, Dol: 0}  # the runes just below Hel all go on into it (the rest keep `keep`)
   top_grade: Perfect            # Stephen 2026-11-07: also 3 flawless -> 1 perfect
   max_transmutes: 200
 
 # Inventory (bot/vision/inventory.py). Stephen's own items stay put: [col, row, w, h] rectangles.
 # Recorded 2026-11-03 (after the respec): charms/tomes/cube fill cols 4-9, the skull and 2 small charms col 3 rows 1-3.
-# The key stack sits at col 3 row 0: keep it out of these rectangles or it can't be counted.
+# [col, row, w, h] of Stephen's own items: grand charms cols 4-7 rows 0-2 (the unique one in col 4), small charms row 3
+# cols 4-7, skull (3,3), tomes + cube cols 8-9 (from the 2026-11-19 19:36 save; 20:00 the old box let the stowaway stash
+# the col-4 grand charm and the skull). Keys and loot must land OUTSIDE these or they can't be seen:
+# the old box (col 3 rows 1-3 + col 4) hid 3 key stacks, so the bot kept buying keys (199 went to shared page 1).
 # Update this if he rearranges the inventory (anything outside it that isn't a key gets stashed).
 inventory:
-  protected: [[4, 0, 6, 4], [3, 1, 1, 3]]
+  protected: [[4, 0, 6, 4], [3, 3, 1, 1], [0, 0, 1, 3]]  # [0,0,1,3]: Gheed's Fortune (MF swap 2026-11-23)
   equipment:                     # hover points of equipped items (inventory open)
     helm: [1055, 105]
     armor: [1055, 225]
@@ -221,6 +353,10 @@ vision:
     set:    {lo: [50, 150, 150], hi: [70, 255, 255]}
     magic:  {lo: [116, 80, 170], hi: [124, 165, 255]}    # blue (255,136,136 BGR) in tooltips 2026-10-31: charms
     white:  {lo: [0, 0, 200], hi: [179, 30, 255]}        # gold, gems, normal items (testing only)
+    # gray = socketed or ethereal items (Stephen's runeword bases, e.g. Archon Plate). Not yet seen live: the range is
+    # a guess around D2R's gray (~105-140), checked to stay off 4939 saved frames' item area. First picks save
+    # fixtures/raw/pick_gray_*.png: check those and narrow the range. Name text (merc, monster bar) is masked in loot().
+    gray:   {lo: [0, 0, 80], hi: [179, 35, 165]}
   label_ignore:                   # HUD (bottom bar + orbs), the clock (top right), life/mana text
     - [0, 595, 1280, 125]
     - [1040, 10, 240, 110]         # clock + zone lines (Durance 3 shows a gold boss-mod line, 2026-11-01)

@@ -78,10 +78,11 @@ def test_refill_can_be_switched_off():
     assert supplies.tasks_for_run(meph, lk, {"town": {"refill_rejuvs": 0}}) is meph
 
 
-def test_session_start_clears_it_so_hand_added_rejuvs_count():
+def test_session_start_rechecks_the_stash_but_a_refill_goes_on():
     state.save({"stash_rejuvs_empty": True, "refill_left": 12, "restock_zero": 1, "keys_left": 9})
     supplies.new_session()
-    assert state.load() == {"keys_left": 9}
+    assert state.load() == {"keys_left": 9, "refill_left": 12}
+    assert supplies.refilling({"town": {"refill_rejuvs": 40}})
 
 
 def test_players_follow_the_tasks():
@@ -105,3 +106,74 @@ def test_only_refill_runs_save_rejuvs():
     assert not supplies.saving_rejuvs(meph, lk, cfg)  # a boss run drinks
     assert not supplies.saving_rejuvs(lk, [], cfg)  # an LK-only session has no refill
     assert not supplies.saving_rejuvs(lk, lk, {"town": {"refill_no_potions": False}})
+
+
+def test_lk_only_session_saves_rejuvs_while_the_stash_is_dry():
+    """features.save_rejuvs (2026-11-20): LK alone drank twice what it found; with the stash dry, no drinking."""
+    lk, meph = [T("lk")], [T("meph")]
+    cfg = {"town": {"lk_save_rejuvs": 20}}
+    assert not supplies.saving_rejuvs(lk, [], cfg)  # the stash isn't known to be dry yet
+    supplies.restocked(0, slots_gone=True)
+    assert supplies.saving_rejuvs(lk, [], cfg)
+    assert state.load()["refill_left"] == 20
+    assert not supplies.saving_rejuvs(meph, [], cfg)
+    assert not supplies.saving_rejuvs(lk, [], {"town": {"lk_save_rejuvs": 0}})
+    state.save(supplies.after_stowing(state.load(), 20, stack_full=False))
+    assert not supplies.saving_rejuvs(lk, [], cfg)  # 20 stashed: she drinks again
+
+
+def test_full_stash_keeps_spares_off_until_restocks_take_it_below_the_margin(monkeypatch):
+    """Stephen 2026-11-26: completely full on rejuvs, stop filling up. A restock used to re-arm spares at 98."""
+    monkeypatch.setattr(supplies, "stash_rejuvs", lambda cfg: 99)
+    supplies.new_session({"paths": {}})
+    assert state.load()["rejuv_stash_full"] is True
+    supplies.restocked(4, False)
+    assert state.load()["rejuv_stash_count"] == 95 and state.load()["rejuv_stash_full"] is True
+    for _ in range(4):
+        supplies.restocked(4, False)
+    assert state.load()["rejuv_stash_count"] == 79 and state.load()["rejuv_stash_full"] is False
+
+
+def test_stowing_counts_up_and_a_stuck_rejuv_means_99():
+    st = supplies.after_stowing({"rejuv_stash_count": 78, "rejuv_stash_full": False}, 3, False)
+    assert st["rejuv_stash_count"] == 81 and st["rejuv_stash_full"] is True
+    st = supplies.after_stowing({"rejuv_stash_count": 40}, 0, True)
+    assert st["rejuv_stash_count"] == 99 and st["rejuv_stash_full"] is True
+
+
+def test_a_low_stash_at_session_start_allows_spares(monkeypatch):
+    state.save({"rejuv_stash_full": True})
+    monkeypatch.setattr(supplies, "stash_rejuvs", lambda cfg: 50)
+    supplies.new_session({"paths": {}})
+    assert state.load()["rejuv_stash_full"] is False
+
+
+def test_unknown_count_keeps_the_old_behaviour(monkeypatch):
+    monkeypatch.setattr(supplies, "stash_rejuvs", lambda cfg: None)
+    state.save({"rejuv_stash_full": True})
+    supplies.new_session({"paths": {}})
+    supplies.restocked(2, False)
+    assert state.load()["rejuv_stash_full"] is False  # no count: room again, as before
+
+
+def test_zero_restocks_with_plenty_counted_are_not_dry():
+    """2026-11-26 14:21: two zero restocks called a stash with 79 rejuvs dry; LK runs went on with an empty belt."""
+    state.save({"rejuv_stash_count": 79})
+    assert supplies.restocked(0, slots_gone=False) is False
+    assert supplies.restocked(0, slots_gone=False) is False
+    assert not state.load().get("stash_rejuvs_empty")
+    state.save({"rejuv_stash_count": 3})
+    supplies.restocked(0, slots_gone=False)
+    assert supplies.restocked(0, slots_gone=False) is True  # few left: believe it
+
+
+def test_gear_state_counts_worn_items_and_the_corpse(monkeypatch):
+    """2026-11-26: gear on a corpse the run loop didn't know about; Andariel runs went on naked."""
+    from bot import d2save
+
+    monkeypatch.setattr(d2save, "tables", lambda: None)
+    monkeypatch.setattr(d2save, "read_d2s", lambda path, t=None: {
+        "items": [{"position": {"mode": "Equipped"}}, {"position": {"mode": "Stored"}}],
+        "corpses": [{"items": [{}, {}, {}]}]})
+    monkeypatch.setattr(supplies, "_TABLES", None)
+    assert supplies.gear_state({"paths": {"save_dir": "/x"}, "game": {"character": "B"}}) == (1, 3)

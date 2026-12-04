@@ -12,6 +12,7 @@ import math
 import cv2
 import numpy as np
 
+from .recorder import det_label
 from .controller import BotError, Controller
 
 log = logging.getLogger(__name__)
@@ -20,6 +21,22 @@ CENTER = (640, 330)
 VIEW_H = 590
 MAX_HOP = 420     # live 2026-10-26: 450 px hops tracked fine, 520 px lost tracking
 TP_SETTLE = 0.16  # 2026-10-27 trial (was 0.2); live 2026-10-26: 0.15 s still 10/10 teleports, 0.1 s only 6/10 (tools/tp_rate.py)
+
+
+PLAY = (20, 20, 1260, 630)  # (x0, y0, x1, y1) a teleport click must land in: the skill bar starts ~650 (y 635 hops land, 698 hit the HUD)
+
+
+def in_play(dx: float, dy: float) -> tuple[float, float]:
+    """Shorten hop (dx, dy) from CENTER, same direction, so its click lands in the play area. A right-click
+    on the HUD casts nothing: back_to repeated a 368 px-down hop 6 times without moving (2026-11-08)."""
+    x0, y0, x1, y1 = PLAY
+    s = 1.0
+    for d, c, lo, hi in ((dx, CENTER[0], x0, x1), (dy, CENTER[1], y0, y1)):
+        if d > 0 and c + d > hi:
+            s = min(s, (hi - c) / d)
+        elif d < 0 and c + d < lo:
+            s = min(s, (lo - c) / d)
+    return dx * s, dy * s
 
 
 def _small(frame: np.ndarray) -> np.ndarray:
@@ -118,11 +135,18 @@ class Odometer:
         return float(moved[0]), float(moved[1])
 
 
+def frame_lag(bot) -> float:
+    """Extra seconds before the screen shows what an input did (config game.frame_lag, per platform).
+    GLaDOS/Proton, tools/tp_rate.py 2026-11-08: settle 0.30 s 10/10 hops, 0.20 s 4/10 (Windows: 0.15 s 10/10)."""
+    return float((getattr(bot, "cfg", None) or {}).get("game", {}).get("frame_lag") or 0.0)
+
+
 def hop(bot: Controller, odo: Odometer, dx: float, dy: float) -> tuple[float, float]:
     before, was_lost = getattr(bot, "frame", None), odo.lost
     bot.hops = getattr(bot, "hops", 0) + 1
+    dx, dy = in_play(dx, dy)
     bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
-    bot.sleep(TP_SETTLE)
+    bot.sleep(TP_SETTLE + frame_lag(bot))
     bot.frame = bot.capture.grab()
     moved = odo.update(bot.frame, expect=(dx, dy))
     if odo.lost and not was_lost:  # keep the frame pair for review
@@ -246,6 +270,7 @@ def anchor_bonfire(bot: Controller, odo: Odometer, bonfire_world, max_err: float
     if err > (MAX_LOST_FIX if odo.lost else max_err):
         log.info("anchor: nearest bonfire %d px off prediction; not trusting it", err)
         return False
+    det_label(bot, frame, "bonfire", point=(fx, fy))
     odo.pos += np.array([px - fx, py - fy], float)  # seen further right = we are further left
     log.info("anchor: corrected odometry by (%d, %d)%s", px - fx, py - fy, " [was lost]" if odo.lost else "")
     odo.lost = False

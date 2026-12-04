@@ -6,12 +6,14 @@ waypoint view; a mismatch means the map seed changed and the route is stale (Map
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 import cv2
 import numpy as np
 import yaml
 
+from .recorder import det_label
 from .config import ROOT
 from .controller import BotError, Controller, Danger
 from .vision.labels import find_labels
@@ -45,6 +47,26 @@ def terrorized(frame: np.ndarray) -> bool:
     return float(cv2.matchTemplate(reg, _TERROR[0], cv2.TM_CCORR_NORMED).max()) >= 0.7
 
 
+_INFO: list = []
+
+
+def _info_mask(img: np.ndarray) -> np.ndarray:
+    i = img.astype(np.int16)
+    b, g, r = i[..., 0], i[..., 1], i[..., 2]
+    return ((b > 120) & (r > 90) & (g < b - 30)).astype(np.float32)
+
+
+def terror_info(frame: np.ndarray) -> bool:
+    """The purple "Terrorized: NN" line in the area info (top right, automap open). It stays up, unlike the arrival
+    banner, which terrorized() missed in a Catacombs Level 4 frame that showed it (red-tinted zone, 2026-11-22 21:51)."""
+    if not _INFO:
+        _INFO.append(_info_mask(cv2.imread(str(ROOT / "bot" / "assets" / "templates" / "info_terrorized.png"))))
+    reg = _info_mask(frame[0:150, 1000:1280])
+    if reg.sum() < 0.5 * _INFO[0].sum():
+        return False
+    return float(cv2.matchTemplate(reg, _INFO[0], cv2.TM_CCORR_NORMED).max()) >= 0.8
+
+
 class MapChanged(BotError):
     """Arrival view doesn't match the stored map fingerprint: route is stale."""
 
@@ -53,8 +75,11 @@ class MapChanged(BotError):
 # and matching the west camp within ~25 px): where to stand, and where the chest is.
 BONFIRE_LAYOUT = {
     "nw":      {"stand": (-421, -191), "chest": (-582, -281)},  # hut NW of the fire, near its door
-    "nw_deep": {"stand": (-784, -373), "chest": (-957, -376)},  # same hut, far end
-    "ne":      {"stand": (711, -281),  "chest": (850, -333)},   # hut NE of the fire
+    "nw_deep": {"stand": (-784, -373), "chest": (-957, -376),   # same hut, far end
+                "armor_stand": (-305, -677), "armor_stand_from": (-305, -567)},  # outside, NE of the hut (2026-11-21
+                # probe: same spot at both camps); off screen from the chest spot, so she teleports below it first
+    "ne":      {"stand": (711, -281),  "chest": (850, -333),    # hut NE of the fire
+                "rack": (558, -512)},  # its Weapon Rack, back wall (2026-11-19 probe: east (554,-505), west (563,-517))
 }
 
 
@@ -64,9 +89,15 @@ def bonfire_targets(camp: dict) -> list[dict]:
     out = []
     for slot in camp.get("order", list(BONFIRE_LAYOUT)):
         lay = BONFIRE_LAYOUT[slot]
-        out.append({"name": f"{camp['name']}_{slot}", "bonfire": [bx, by],
-                    "world": [bx + lay["stand"][0], by + lay["stand"][1]],
-                    "chests_world": [[bx + lay["chest"][0], by + lay["chest"][1]]]})
+        t = {"name": f"{camp['name']}_{slot}", "bonfire": [bx, by],
+             "world": [bx + lay["stand"][0], by + lay["stand"][1]],
+             "chests_world": [[bx + lay["chest"][0], by + lay["chest"][1]]]}
+        if "rack" in lay:
+            t["racks_world"] = [[bx + lay["rack"][0], by + lay["rack"][1]]]
+        if "armor_stand" in lay:
+            t["stands_world"] = [{"at": [bx + lay["armor_stand"][0], by + lay["armor_stand"][1]],
+                                  "from": [bx + lay["armor_stand_from"][0], by + lay["armor_stand_from"][1]]}]
+        out.append(t)
     return out
 
 
@@ -127,6 +158,7 @@ def _find_lk_wp(bot: Controller, route: dict) -> tuple[int, int] | None:
     bot.observe()
     score, loc = match_score(bot.frame, tpl, WP_SEARCH)
     if score >= fp["threshold"]:
+        det_label(bot, bot.frame, "lk_wp", box=(loc[0], loc[1], tpl.shape[1], tpl.shape[0]), score=round(float(score), 3))
         return loc
     w = tpl.shape[1]
     (score, (x, y)), dx = max([(match_score(bot.frame, tpl[:, : w // 2], WP_SEARCH), 0),
@@ -182,8 +214,10 @@ def leave_via_wp(bot: Controller, route: dict, odo, tab: str, dest: str) -> bool
 
 
 def check_fingerprint(bot: Controller, route: dict) -> None:
-    """Retries for ~2 s: the merc arriving next to us (with a glow) can cover the platform."""
-    from .vision.screen import ASSETS
+    """Retries for ~2 s: the merc arriving next to us (with a glow) can cover the platform. An inventory panel left
+    up covers the view (2026-11-26 03:00: open after the war cries; "map changed" stopped the session): close it."""
+    from .town import inventory_panel
+    from .vision.inventory import inventory_open
 
     fp = route["fingerprint"]
     tpl = _fp_template(route)
@@ -191,6 +225,10 @@ def check_fingerprint(bot: Controller, route: dict) -> None:
         if i:
             bot.kill.sleep(0.5)
         bot.observe()
+        if inventory_open(bot.frame):
+            log.info("fingerprint: the inventory panel is up; closing it first")
+            inventory_panel(bot, False)
+            bot.observe()
         if fingerprint_match(bot.frame, tpl, fp["region"], fp["threshold"], fp.get("half_threshold")):
             return
     bot.save_failure("map_fingerprint_mismatch")
@@ -198,8 +236,11 @@ def check_fingerprint(bot: Controller, route: dict) -> None:
 
 
 def teleport(bot: Controller, dx: int, dy: int) -> None:
-    bot.click(CENTER[0] + dx, CENTER[1] + dy, "right")
-    bot.sleep(TP_SETTLE)
+    from .nav import frame_lag, in_play
+
+    dx, dy = in_play(dx, dy)
+    bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right")
+    bot.sleep(TP_SETTLE + frame_lag(bot))
 
 
 def _tooltip_near(bot: Controller, x: int, y: int) -> bool:
@@ -241,14 +282,84 @@ def _is_chest(frame: np.ndarray, box) -> bool:
     return False
 
 
+_RACK_TMPLS: list | None = None
+
+
+def _is_rack(frame: np.ndarray, box) -> bool:
+    """Tooltip text says Weapon Rack or Armor Stand (bot/assets/templates/tt_weapon_rack.png, tt_armor_stand.png). A
+    rack drops one item, once a game: a random weapon (stand: armor) of the area's level, mostly white, so runeword
+    bases (Stephen, 2026-11-19 / 11-21)."""
+    global _RACK_TMPLS
+    from .vision.screen import ASSETS
+
+    if _RACK_TMPLS is None:
+        _RACK_TMPLS = [cv2.imread(str(p)) for p in sorted([*ASSETS.glob("tt_*_rack*.png"), *ASSETS.glob("tt_armor_stand*.png")])]
+    bx, by, bw, bh = box
+    c = cv2.copyMakeBorder(frame[by : by + bh, bx : bx + bw], 2, 2, 2, 2, cv2.BORDER_REPLICATE)
+    return any(t.shape[0] <= c.shape[0] and t.shape[1] <= c.shape[1]
+               and cv2.minMaxLoc(cv2.matchTemplate(c, t, cv2.TM_CCOEFF_NORMED))[1] > 0.8 for t in _RACK_TMPLS)
+
+
+_DEBUG_TT = bool(os.environ.get("D2R_DEBUG_TOOLTIPS"))
+
+
+def _debug_tooltip(frame: np.ndarray, px: int, py: int, box, i: int) -> None:
+    """D2R_DEBUG_TOOLTIPS=1: save the frame at a chest's expected point and every rejected tooltip crop."""
+    import time
+
+    d = ROOT / "fixtures" / "failures" / "tooltips"
+    d.mkdir(parents=True, exist_ok=True)
+    tag = f"{time.strftime('%H%M%S')}_{px}_{py}"
+    if box is None:
+        cv2.imwrite(str(d / f"{tag}_point{i}.png"), frame[max(0, py - 120):py + 60, max(0, px - 200):px + 200])
+    else:
+        bx, by, bw, bh = box
+        cv2.imwrite(str(d / f"{tag}_rejected_{bw}x{bh}.png"), frame[by:by + bh, bx:bx + bw])
+
+
 LOCKED_MIN_W = 100  # tooltip box px, measured live: "Chest" 59-65, "Locked Chest" 134-140
 
 
 SCAN_JUMP = 80  # px the view may move during a chest hover scan before we call it a jump
+CHEST_TPL_DIR = ROOT / "bot" / "assets" / "templates" / "chest"  # 16 hand-labeled closed chests (tools/det_label.py)
+CHEST_TPL_THR = 0.9   # leave-one-out 2026-11-11: visible chests 0.89-1.00, frames without one <= 0.87
+CHEST_TPL_WIN = 150   # px around the expected point; the misses sat about (+19, +29) from it
+CHEST_TPL_STAY = 60   # px: a closed chest this close to the clicked point afterwards = the click did nothing
+_chest_tpls: list | None = None
+
+
+def chest_templates() -> list:
+    global _chest_tpls
+    if _chest_tpls is None:
+        _chest_tpls = [cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) for p in sorted(CHEST_TPL_DIR.glob("*.png"))]
+    return _chest_tpls
+
+
+def find_chest_template(frame: np.ndarray, x: int, y: int, win: int = CHEST_TPL_WIN,
+                        thr: float = CHEST_TPL_THR) -> tuple[int, int, float, tuple] | None:
+    """Closed chest sprite near (x, y) by template: (cx, cy, score, box) of the nearest match >= thr, or None.
+    Fallback for hover scans that pass right over a visible chest without an accepted tooltip (west_nw and
+    east_nw missed 11-12 % of chest visits, 2026-11-11; in 14 of 34 failure frames the chest was in plain view)."""
+    g = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
+    x0, y0 = max(0, x - win), max(0, y - win)
+    x1, y1 = min(g.shape[1], x + win), min(560, g.shape[0], y + win)  # 560+: the HUD
+    roi = g[y0:y1, x0:x1]
+    best = None
+    for t in chest_templates():
+        if t is None or roi.shape[0] < t.shape[0] or roi.shape[1] < t.shape[1]:
+            continue
+        res = cv2.matchTemplate(roi, t, cv2.TM_CCOEFF_NORMED)
+        ys, xs = np.where(res >= thr)
+        for ty, tx in zip(ys, xs):
+            cx, cy = x0 + tx + t.shape[1] // 2, y0 + ty + t.shape[0] // 2
+            d = abs(cx - x) + abs(cy - y)
+            if best is None or d < best[0]:
+                best = (d, int(cx), int(cy), float(res[ty, tx]), (int(x0 + tx), int(y0 + ty), t.shape[1], t.shape[0]))
+    return None if best is None else best[1:]
 
 
 def open_chest(bot: Controller, x: int, y: int, radius: int = 220, step: int = 35,
-               click: bool = True, odo=None) -> tuple[int, int] | None:
+               click: bool = True, odo=None, kind: str = "chest") -> tuple[int, int] | None:
     """Open the chest at about (x, y). Teleport landings jitter, so if the exact point shows no
     tooltip, hover-scan outward in rings (nearest first) up to `radius`. Returns where it was found.
     `click=False` only looks (map learning: is there a chest here?). With `odo`, the scan stops early
@@ -263,6 +374,8 @@ def open_chest(bot: Controller, x: int, y: int, radius: int = 220, step: int = 3
         return None
     from .vision.tooltip import find_tooltip
 
+    match = _is_rack if kind == "rack" else _is_chest
+    before = bot.capture.grab()  # detector label: the view before any hover tooltip
     for i, (px, py) in enumerate(pts):
         bot.check()  # every point: bursts from champion packs kill in about a second
         if odo is not None and i and i % 10 == 0:
@@ -275,22 +388,67 @@ def open_chest(bot: Controller, x: int, y: int, radius: int = 220, step: int = 3
         bot.kill.sleep(0.09)
         f = bot.capture.grab()
         box = find_tooltip(f, px, py)
-        if box is not None and not _is_chest(f, box):
+        if _DEBUG_TT and kind == "chest" and (i == 0 or (box is not None and not _is_chest(f, box))):
+            _debug_tooltip(f, px, py, box, i)
+        if box is not None and not match(f, box):
             continue
+        if box is not None and kind != "chest":
+            if not click:
+                return px, py
+            log.info("%s at (%d, %d), %d px from expected", kind, px, py, abs(px - x) + abs(py - y))
+            bot.click(px, py)
+            bot.wait_still(timeout=2.5, min_wait=0.6)
+            return px, py
         if box is not None:
             if i:
                 log.info("chest found at (%d, %d), %d px from expected", px, py, abs(px - x) + abs(py - y))
             log.debug("chest tooltip %dx%d", box[2], box[3])
+            det_label(bot, before, "chest", point=(px, py), tooltip=list(map(int, box)), scan_i=i)
             if not click:
                 return px, py
             if box[2] > LOCKED_MIN_W:  # "Locked Chest" tooltip: opening it uses a key
                 bot.keys_used = getattr(bot, "keys_used", 0) + 1
             bot.click(px, py)
             bot.wait_still(timeout=2.5, min_wait=0.6)
+            det_label(bot, bot.capture.grab(), "chest_open", point=(px, py))  # she may have walked: the point is a hint only
             return px, py
+    if kind != "chest":
+        bot.save_failure(f"{kind}_not_found")
+        log.warning("no %s tooltip near (%d, %d)", kind, x, y)
+        return None
+    hit = _template_fallback(bot, x, y, click)
+    if hit is not None:
+        return hit
     bot.save_failure("chest_not_found")
     log.warning("no chest tooltip near (%d, %d)", x, y)
     return None
+
+
+def _template_fallback(bot: Controller, x: int, y: int, click: bool) -> tuple[int, int] | None:
+    """No tooltip anywhere in the scan: look for the closed chest sprite and click it."""
+    bot.input.move(20, 80)  # cursor and any tooltip off the chest before the clean frame
+    bot.kill.sleep(0.12)
+    f = bot.capture.grab()
+    hit = find_chest_template(f, x, y)
+    if hit is None:
+        return None
+    cx, cy, score, box = hit
+    log.info("chest by template at (%d, %d), score %.2f, %d px from expected", cx, cy, score,
+             abs(cx - x) + abs(cy - y))
+    det_label(bot, f, "chest", box=box, score=round(score, 3), via="template")
+    if not click:
+        return cx, cy
+    bot.click(cx, cy)
+    bot.wait_still(timeout=2.5, min_wait=0.6)
+    after = bot.capture.grab()
+    # she walks to the chest, so the view usually shifts and the old spot shows something else; only a closed
+    # chest still at the clicked point (the view didn't move) proves the click did nothing
+    if find_chest_template(after, cx, cy, win=CHEST_TPL_STAY) is not None:
+        log.warning("template chest at (%d, %d) still closed after the click", cx, cy)
+        bot.save_failure("chest_template_unopened")
+        return None
+    det_label(bot, after, "chest_open", point=(cx, cy), via="template")
+    return cx, cy
 
 
 def _label_text_px(frame: np.ndarray, ignore) -> int:
@@ -349,8 +507,29 @@ def _want_supply(bot: Controller, word: str | None) -> bool:
     return bool(bot.cfg["loot"].get("rejuv_spares")) and not state.load().get("rejuv_stash_full")
 
 
+VERIFY_KINDS = ("unique", "set")  # picks confirmed in the inventory, not by the label going away
+
+
+def _inv_free(bot: Controller) -> int | None:
+    """Free inventory cells (opens the panel, checks it took, closes it again), or None if it wouldn't open."""
+    from .town import _scan_inventory, inventory_panel
+
+    if not inventory_panel(bot, True):
+        return None
+    try:
+        return len(_scan_inventory(bot, wait_open=True)["empty"])
+    finally:
+        inventory_panel(bot, False)
+
+
 def _sig(lab) -> tuple:
     return lab.kind, lab.w // 4, lab.h // 4
+
+
+GRAY_MIN_W = 45  # px: gray (socketed / ethereal base) labels narrower than this aren't labels
+# unique/set: "Ring" is 46-47 px, a 3-letter base ("Cap") ~35. Narrower: a green arrow streak read as a 20 px set label
+# (2026-11-24 11:09), gold coin piles as 23-26 px uniques (11-11, 11-15)
+UNIQUE_MIN_W = 32
 
 
 def loot(bot: Controller, max_picks: int = 10, take_all: bool = False) -> list[str]:
@@ -379,10 +558,10 @@ def loot(bot: Controller, max_picks: int = 10, take_all: bool = False) -> list[s
                         bot.frame)
         found = []
         ignore = bot.cfg["vision"]["label_ignore"]
-        if take_all or bot.cfg["loot"].get("pick_white_other"):
-            # white text that isn't an item: a hovered monster's name bar + mods line at the top centre,
+        if take_all or bot.cfg["loot"].get("pick_white_other") or "gray" in kinds:
+            # white or gray text that isn't an item: a hovered monster's name bar + mods line at the top centre,
             # the merc's name under his portrait
-            ignore = [*ignore, [300, 0, 680, 60], [0, 0, 110, 90]]
+            ignore = [*ignore, [300, 0, 680, 95], [0, 0, 110, 90]]  # 95: the immunity line ("Immune to Poison", green = "set") sits at y 67-80
         labs = find_labels(bot.frame, kinds, ignore=ignore)
         # "1550 Gold" shows as two labels: the amount, then the word (51 px); neither is an item to pick here
         golds = [g for g in labs if g.kind == "white" and white_word(bot.frame, g) == "gold"]
@@ -394,7 +573,10 @@ def loot(bot: Controller, max_picks: int = 10, take_all: bool = False) -> list[s
             what = lab.kind
             if take_all:
                 if lab.kind == "white":
-                    what = white_word(bot.frame, lab) or "white"
+                    # the filter shows no white gear: a white label that's no key / rejuv / gold is a gem or skull
+                    # (all grades, "Show lower gems"; Stephen 2026-12-01: pick up the Countess's gems, chipped too). A
+                    # two-word name ("Flawless" "Diamond") is two labels; the second goes once the first is picked
+                    what = white_word(bot.frame, lab) or "gem"
                     if what in ("key", "rejuv") and not _want_supply(bot, what):
                         continue
             if lab.kind == "white" and not take_all:
@@ -405,12 +587,35 @@ def loot(bot: Controller, max_picks: int = 10, take_all: bool = False) -> list[s
                     what = "gem"
                 elif what not in supplies or not _want_supply(bot, what):
                     continue
+            if lab.kind == "gray" and lab.w < GRAY_MIN_W:
+                continue  # a gray glint on the floor (2026-11-13 17:02: 20 px); the shortest base name is ~60 px
+            if lab.kind in ("unique", "set") and lab.w < UNIQUE_MIN_W:
+                continue
             if lab.kind == "magic":  # take_all too: blue jewels show (the jewel rule has no rarity)
                 if not is_charm(bot.frame, lab):
+                    # 2026-11-26: not one charm picked in ~19k pickups since 11-01, and "Charm" (word_charm.png) was
+                    # only ever checked on tooltip text. Keep each skipped blue label once to see what they are
+                    key = ("blue_skip", _sig(lab))
+                    if key not in tried:
+                        tried[key] = 1
+                        log.info("blue label skipped (no 'Charm' read) at (%d, %d) %dx%d", lab.x, lab.y, lab.w, lab.h)
+                        bot.save_failure(f"blue_label_skipped_{lab.x}_{lab.y}_{lab.w}_{lab.h}")
                     continue
                 what = "charm"
             if tried.get((lab.center[0] // 10, lab.center[1] // 10), 0) >= 2 or tried.get(_sig(lab), 0) >= 2:
-                continue  # still there after two clicks: can't pick it up (full, or not an item)
+                # still there after two clicks: can't pick it up (full, or not an item). Say so: six uniques were
+                # left on the floor unnoticed on 2026-11-23 (inventory full), each counted as picked
+                key = ("left", _sig(lab))
+                if key not in tried:
+                    tried[key] = 1
+                    log.warning("could not pick up a %s label at %s (inventory full?)", what, lab.center)
+                    if lab.kind in ("unique", "set", "rune"):
+                        bot.save_failure(f"left_{lab.kind}_on_floor")
+                    if what in picked:
+                        picked.remove(what)  # it was counted when clicked
+                    if f"left_{what}" not in picked:  # (a unique/set miss is already in: VERIFY_KINDS)
+                        picked.append(f"left_{what}")
+                continue
             found.append((what, lab))
         if not found:
             if i == 0 and not rescanned and _label_text_px(bot.frame, bot.cfg["vision"]["label_ignore"]) < 100:
@@ -423,7 +628,7 @@ def loot(bot: Controller, max_picks: int = 10, take_all: bool = False) -> list[s
             break
         what, lab = min(found, key=lambda f: abs(f[1].center[0] - CENTER[0]) + abs(f[1].center[1] - CENTER[1]))
         log.info("pick %s label at %s", what, lab.center)
-        if lab.kind != "white":  # keep evidence of every valuable pick for review
+        if lab.kind != "white" or what == "gem":  # evidence of every valuable pick (white "gem" = gems, skulls, bases)
             import time
 
             # clean frame (a drawn box spoils it as a test fixture); the label box is in the name
@@ -433,14 +638,114 @@ def loot(bot: Controller, max_picks: int = 10, take_all: bool = False) -> list[s
         tried[cell] = tried.get(cell, 0) + 1
         # by kind + text width too: the label moves as she walks to it (no room: 9 clicks on 2 items, 2026-11-02)
         tried[_sig(lab)] = tried.get(_sig(lab), 0) + 1
+        # boss loot: runes and keys (orange) too (Countess 2026-11-30 20:57: "Key of Terror" clicked twice, counted,
+        # still on the floor; never in her inventory)
+        free0 = (_inv_free(bot) if lab.kind in VERIFY_KINDS or (take_all and (lab.kind == "rune" or what == "gem"))
+                 else None)
         bot.click(*lab.center)
         bot.wait_still(timeout=3, min_wait=0.5)
+        if free0:  # (0 or None: full, or no count: nothing to check against)
+            free1 = _inv_free(bot)
+            if free1 is not None and free1 >= free0:
+                # 2026-11-24 10:21: a unique ring's label went away after the click, the run counted it, and it was
+                # never in her inventory (left on the floor). Not counted: look again from where it was
+                log.warning("%s label at %s clicked but nothing reached the inventory (%d free before and after)",
+                            lab.kind, lab.center, free0)
+                bot.save_failure(f"{lab.kind}_not_picked")
+                picked.append(f"left_{what}")  # taken back if a later click gets it
+                if tried[_sig(lab)] < 3:
+                    bot.click(*lab.center)  # walk to where it was: its label shows again from close by
+                    bot.wait_still(timeout=3, min_wait=0.5)
+                bot.frame = bot.capture.grab()
+                continue
+            if free1 is not None:
+                log.info("%s picked: in the inventory (%d -> %d free cells)", lab.kind, free0, free1)
+                if f"left_{what}" in picked:
+                    picked.remove(f"left_{what}")
+            bot.frame = bot.capture.grab()
         if what == "rejuv" and all(belt_slots(bot.frame, bot.cfg["vision"]["belt"])):
             what = "rejuv_spare"  # belt full: it goes to the inventory, so stash it after this run
         if what == "key" and getattr(bot, "keys_left", None) is not None:
             bot.keys_left += 1
         picked.append(what)
+    if (bot.cfg["loot"].get("pick_gold") and not take_all and not getattr(bot, "gold_full", False)
+            and not getattr(bot, "gold_maxed", False)):
+        _pick_gold(bot, bot.cfg["loot"].get("gold_max_picks", 8))
     return picked
+
+
+def _gold_at_feet(bot: Controller, kinds: dict) -> bool:
+    """A "Gold" label within ~50 px of where she stands after walking to a pile: the pickup didn't take."""
+    from .vision.labels import white_word
+
+    for g in find_labels(bot.frame, kinds, ignore=bot.cfg["vision"]["label_ignore"]):
+        if abs(g.center[0] - CENTER[0]) <= 50 and abs(g.center[1] - CENTER[1]) <= 50 and white_word(bot.frame, g) == "gold":
+            return True
+    return False
+
+
+def under_attack(bot: Controller, hp0: float | None, mp0: float | None) -> bool:
+    """Taking damage since `hp0`/`mp0` (energy shield takes it from mana first). 2026-11-15..20: with chest gold on,
+    potions/chickens during the loot phase went from 0.03 to 0.25 a run and chickens from ~4 % to ~25 %."""
+    lcfg = bot.cfg["loot"]
+    hp, mp = getattr(bot, "hp", None), getattr(bot, "mp", None)
+    if hp is None or hp0 is None:
+        return False
+    if hp < lcfg.get("gold_min_hp", 90) or hp < hp0 - lcfg.get("gold_hp_drop", 5):
+        return True
+    return mp is not None and mp0 is not None and mp < mp0 - lcfg.get("gold_mp_drop", 10)
+
+
+def _pick_gold(bot: Controller, max_picks: int) -> int:
+    """Chest gold (Stephen 2026-11-15: the Pit spent the stash's gold; LK chests pay the merc revive). A pile shows
+    as two white labels, the amount then the word "Gold"; biggest amounts (widest number) first. Not in the picked
+    list (runs.csv / the site show items); counted in bot.gold_picks."""
+    from .vision.labels import white_word
+
+    kinds = {"white": bot.cfg["vision"]["labels"]["white"]}
+    lcfg = bot.cfg["loot"]
+    max_dist = lcfg.get("gold_max_dist", 0)
+    tried: dict[tuple[int, int], int] = {}
+    n = 0
+    bot.check()
+    hp0, mp0 = getattr(bot, "hp", None), getattr(bot, "mp", None)
+    for _ in range(max_picks):
+        bot.check()
+        if under_attack(bot, hp0, mp0):
+            log.info("gold: under attack (HP %.0f%% MP %.0f%%, was %.0f%% / %.0f%%); leaving the rest", bot.hp, bot.mp,
+                     hp0 or 0, mp0 or 0)
+            break
+        labs = find_labels(bot.frame, kinds, ignore=bot.cfg["vision"]["label_ignore"])
+        piles = []
+        for g in labs:
+            if white_word(bot.frame, g) != "gold" or tried.get((g.center[0] // 10, g.center[1] // 10), 0) >= 2:
+                continue
+            if max_dist and abs(g.center[0] - CENTER[0]) + abs(g.center[1] - CENTER[1]) > max_dist:
+                continue  # a walk that far drags her into the pack
+            amt = [a for a in labs if a is not g and abs(a.y - g.y) <= 3 and 0 <= g.x - (a.x + a.w) <= 12]
+            piles.append((amt[0].w if amt else 0, g))
+        if not piles:
+            break
+        _, g = max(piles, key=lambda p: (p[0] // 6, -abs(p[1].center[0] - CENTER[0]) - abs(p[1].center[1] - CENTER[1])))
+        cell = (g.center[0] // 10, g.center[1] // 10)
+        tried[cell] = tried.get(cell, 0) + 1
+        bot.click(*g.center)
+        bot.wait_still(timeout=3, min_wait=0.4)
+        n += 1
+        bot.check()
+        if _gold_at_feet(bot, kinds):  # walked onto it and it's still there: she can't carry more
+            bot.gold_misses = getattr(bot, "gold_misses", 0) + 1
+            if bot.gold_misses >= 2 and not getattr(bot, "gold_maxed", False):
+                bot.gold_maxed = True
+                log.info("gold: piles stay under her: carrying the max (deposit at the next stash stop)")
+                break
+        else:
+            bot.gold_misses = 0
+    if n:
+        bot.gold_picks = getattr(bot, "gold_picks", 0) + n
+        bot.gold_since_deposit = getattr(bot, "gold_since_deposit", 0) + n  # town.deposit_gold
+        log.info("gold: %d pile(s) clicked (%d this session)", n, bot.gold_picks)
+    return n
 
 
 REANCHOR_AFTER = 1500  # px of travel before odometry drift is worth a landmark fix
@@ -508,7 +813,10 @@ def run_route(bot: Controller, route: dict, end=None) -> dict:
     unfound = set()  # bonfires a lost-odometry search couldn't find this run
     bot.flee_ok = True
     try:
+        skip = set((bot.cfg.get("lk") or {}).get("skip_targets") or ())  # features.skip_huts
         for t in route["targets"]:
+            if t["name"] in skip:
+                continue
             bf = t.get("bonfire")
             if bf is not None and tuple(bf) in unfound:
                 stats.setdefault("skipped", []).append(t["name"])
@@ -606,7 +914,9 @@ def _visit(bot: Controller, t: dict, odo, learned: dict, route: dict, stats: dic
             clear_spot(bot, cx, cy)
             odo.update(bot.capture.grab())
             cx, cy = world_to_screen(odo, *chest_world(t, i, learned))
-            found = open_chest(bot, cx, cy, odo=odo, radius=70)
+            # The same grid again missed the same way: a small chest can sit between 35 px grid points (2026-11-09:
+            # east_nw/west_nw visible and closed, 30-45 px off, both scans empty). Look half a step over.
+            found = open_chest(bot, cx + 17, cy + 17, odo=odo, radius=105)
         if found and "world" in t and not odo.lost:  # before the update below: opening walks us to it
             learn_chest(route, learned, t, i, (odo.pos[0] + found[0] - C[0], odo.pos[1] + found[1] - C[1]))
         odo.update(bot.capture.grab())  # a when-struck teleport during the scan moves us too
@@ -617,3 +927,26 @@ def _visit(bot: Controller, t: dict, odo, learned: dict, route: dict, stats: dic
             stats["chests"] += 1
             stats["picked"] += loot(bot)
             odo.update(bot.capture.grab())  # picking items walks us around
+    if t.get("racks_world") and (bot.cfg.get("lk") or {}).get("racks", True) and not odo.lost:
+        for rw in t["racks_world"]:  # after the chest: its labels are picked, the rack's drop is the only new one
+            rx, ry = world_to_screen(odo, *rw)
+            if open_chest(bot, int(rx), int(ry), odo=odo, radius=105, kind="rack"):
+                stats["racks"] = stats.get("racks", 0) + 1
+                got = loot(bot)
+                stats["picked"] += got
+                log.info("rack: %s", ", ".join(got) if got else "nothing wanted")
+            odo.update(bot.capture.grab())
+    if t.get("stands_world") and (bot.cfg.get("lk") or {}).get("armor_stands", True) and not odo.lost:
+        for st in t["stands_world"]:  # features.armor_stands: teleport below it, then click it like a rack
+            if not teleport_to(bot, odo, st["from"], tol=40) or odo.lost:
+                log.info("armor stand: couldn't get below it")
+                continue
+            sx, sy = world_to_screen(odo, *st["at"])
+            if open_chest(bot, int(sx), int(sy), odo=odo, radius=105, kind="rack"):
+                stats["stands"] = stats.get("stands", 0) + 1
+                got = loot(bot)
+                stats["picked"] += got
+                log.info("armor stand: %s", ", ".join(got) if got else "nothing wanted")
+            else:
+                log.info("armor stand: not found at (%d, %d)", sx, sy)
+            odo.update(bot.capture.grab())

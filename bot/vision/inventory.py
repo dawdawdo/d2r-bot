@@ -44,6 +44,18 @@ def is_key(frame: np.ndarray, c: int, r: int, template: np.ndarray) -> bool:
 WEAPON_TABS = {1: (872, 72, 36, 14), 2: (912, 72, 36, 14)}
 
 
+_INV_OPEN: list = []
+
+
+def inventory_open(frame: np.ndarray) -> bool:
+    """The inventory panel's "Inventory" header shows (1.00 GLaDOS, 0.98 Windows fixtures; closed <= 0.14)."""
+    if not _INV_OPEN:
+        from .screen import ASSETS
+
+        _INV_OPEN.append(cv2.imread(str(ASSETS / "inventory_open.png")))
+    return float(cv2.matchTemplate(frame[10:70, 940:1160], _INV_OPEN[0], cv2.TM_CCOEFF_NORMED).max()) >= 0.7
+
+
 def weapon_set(frame: np.ndarray) -> int | None:
     """Active weapon set (1 or 2) with the inventory open; None if the tabs don't read clearly."""
     g = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -56,6 +68,36 @@ def weapon_set(frame: np.ndarray) -> int | None:
 def protected_cells(rects) -> set[tuple[int, int]]:
     """Config `inventory.protected`: [c, r, w, h] rectangles of Stephen's own items (charms, tomes, cube)."""
     return {(c + i, r + j) for c, r, w, h in rects for i in range(w) for j in range(h)}
+
+
+POTION_PX = 0.08  # share of strongly red or blue pixels: healing potions read 0.12-0.13, mana 0.10 (missed at 0.10 on 11-13), other unprotected items <= 0.07
+
+
+_ANTIDOTE: list = []
+ANTIDOTE_MIN = 0.85  # inv_antidote.png: 1.00 on antidotes, <= 0.64 on other cells (pale stamina potions the nearest)
+
+
+def potion_kind(frame: np.ndarray, c: int, r: int) -> str | None:
+    """'hp' / 'mp' / 'antidote' for a healing / mana / antidote potion in this cell, else None (rejuvs, purple, are
+    left alone). Antidotes: 4 went to shared stash page 1 on 2026-11-23 (the hue tests below don't see the pale jar)."""
+    import cv2
+
+    x, y = cell_xy(c, r)
+    p = cv2.cvtColor(frame[y + 3 : y + SIZE - 3, x + 3 : x + SIZE - 3], cv2.COLOR_BGR2HSV)
+    h, s, v = p[..., 0], p[..., 1], p[..., 2]
+    if (((h <= 6) | (h >= 172)) & (s >= 150) & (v >= 110)).mean() >= POTION_PX:
+        return "hp"
+    if ((h >= 100) & (h <= 125) & (s >= 150) & (v >= 120)).mean() >= POTION_PX:
+        return "mp"
+    if not _ANTIDOTE:
+        from .screen import ASSETS
+
+        _ANTIDOTE.append(cv2.imread(str(ASSETS / "inv_antidote.png")))
+    reg = frame[y : y + SIZE, x : x + SIZE]
+    if _ANTIDOTE[0] is not None and reg.shape[0] >= _ANTIDOTE[0].shape[0] and reg.shape[1] >= _ANTIDOTE[0].shape[1]:
+        if cv2.minMaxLoc(cv2.matchTemplate(reg, _ANTIDOTE[0], cv2.TM_CCOEFF_NORMED))[1] >= ANTIDOTE_MIN:
+            return "antidote"
+    return None
 
 
 def scan(frame: np.ndarray, key_template: np.ndarray, protected=()) -> dict[str, list[tuple[int, int]]]:

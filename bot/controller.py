@@ -69,6 +69,7 @@ class Controller:
         self.scan_jumped = False  # lk.open_chest: the last hover scan ended on a view jump
         self._stop_raised = False
         self._stop_next = 0.0
+        self.recorder = None  # bot.recorder.Recorders: training data while out of town (watch only)
 
     # --- perception -------------------------------------------------------
     def observe(self) -> str:
@@ -95,6 +96,18 @@ class Controller:
 
     def guard(self, on: bool) -> None:
         self.guarding = on
+        if not on and self.recorder is not None:
+            self.recorder.reset()
+
+    def det(self, frame, cls: str, box=None, point=None, **extra) -> None:
+        """Detector auto-label (bot.recorder.DetSaver): watch only, never raises."""
+        rec = self.recorder
+        if rec is None or getattr(rec, "det", None) is None:
+            return
+        try:
+            rec.det.save(frame, cls, box, point, act=getattr(self, "act", 0), **extra)
+        except Exception as ex:  # noqa: BLE001
+            log.debug("det label: %s", ex)
 
     def _check_vitals(self) -> None:
         from .vision.orbs import orb_pcts
@@ -103,11 +116,21 @@ class Controller:
         self.hp, self.mp = orbs["hp"], orbs["mp"]
         if not self.guarding:
             return
+        rec = self.recorder
+        if rec is not None:
+            try:
+                rec.tick(self.frame, self.hp, self.mp, f"a{getattr(self, 'act', 0)}")
+            except Exception as ex:  # noqa: BLE001 - training data must never stop a run
+                log.debug("recorder: %s", ex)
         s = self.cfg["safety"]
         if self.hp <= 1:
+            if rec is not None:
+                rec.event("died", f"a{getattr(self, 'act', 0)}")
             self.save_failure("died")
             raise Died("HP orb empty")
         if self.hp < s["chicken_hp_pct"]:
+            if rec is not None:
+                rec.event("chicken", f"a{getattr(self, 'act', 0)}")
             self.save_failure(f"chicken_hp{int(self.hp)}")
             # the Esc menu takes seconds, and at 48% of 201 life that was too slow (death, 2026-11-06 20:49)
             key = self.potion_key("hp")
@@ -115,6 +138,7 @@ class Controller:
                 log.info("chicken at HP %.0f%%: potion %s on the way out", self.hp, key)
                 self._ensure_foreground()
                 self.input.press(key)
+                self.potions_used = getattr(self, "potions_used", 0) + 1
             raise Chicken(f"HP {self.hp}% < {s['chicken_hp_pct']}%")
         # Energy Shield gone (mana empty) while already hurt: life falls very fast from here.
         if self.mp < s.get("es_broken_mp_pct", 0) and self.hp < s.get("es_broken_hp_pct", 0):
@@ -127,6 +151,7 @@ class Controller:
                 log.info("energy shield broken (HP %.0f%% MP %.0f%%) -> potion %s", self.hp, self.mp, key)
                 self._ensure_foreground()
                 self.input.press(key)
+                self.potions_used = getattr(self, "potions_used", 0) + 1
                 return
             if self.flee_ok and self.hp >= s.get("flee_hp_pct", 60):
                 if self.clock() < self._flee_quiet:
@@ -136,6 +161,23 @@ class Controller:
                 raise Danger(f"energy shield broken: MP {self.mp}%, HP {self.hp}%")
             self.save_failure(f"chicken_es_hp{int(self.hp)}_mp{int(self.mp)}")
             raise Chicken(f"energy shield broken: MP {self.mp}%, HP {self.hp}%")
+        if (getattr(self, "cure_poison", False) and self.hp < s.get("cure_below_pct", 92)
+                and self.clock() - getattr(self, "_last_antidote", 0.0) > 1.5):
+            # not at full life: she gets re-poisoned at once, and three antidotes went in 5 s at 100 % (14:52)
+            from .vision.orbs import belt_kinds, poisoned
+
+            if poisoned(self.frame, self.cfg["vision"]["orbs"]["hp"]):
+                # an antidote cures the poison: its ticks took her from ~90 to ~50 % in 2-3 s in every Andariel
+                # chicken (2026-11-23, green orb each time); +poison resist for a while too
+                kinds = belt_kinds(self.frame, self.cfg["vision"]["belt"])
+                key = next((k for k, kind in zip(self.cfg["hotkeys"]["potions"], kinds) if kind == "antidote"), None)
+                if key is not None:
+                    self._last_antidote = self.clock()
+                    log.info("poisoned (HP %.0f%%) -> antidote %s", self.hp, key)
+                    self._ensure_foreground()
+                    self.input.press(key)
+                    self.potions_used = getattr(self, "potions_used", 0) + 1
+                    return
         low = not self.no_potions and (self.hp < s["potion_hp_pct"] or self.mp < s.get("potion_mp_pct", 0))
         if low and self.clock() - self._last_potion > self.cfg["safety"].get("potion_cooldown_s", 1.5):
             self._last_potion = self.clock()
@@ -146,6 +188,9 @@ class Controller:
             log.info("HP %.0f%% MP %.0f%% -> potion %s", self.hp, self.mp, key)
             self._ensure_foreground()
             self.input.press(key)
+            # belt potions drunk since the last refill: the belt reader sees only the bottom row, so a column with
+            # one potion left looks full (bot/a1town.py refills at Akara after RESTOCK_AFTER of these)
+            self.potions_used = getattr(self, "potions_used", 0) + 1
 
     def potion_key(self, want: str | None = None) -> str | None:
         """Hotkey of the first belt slot that still holds a potion (None if all empty). With `want`
@@ -159,7 +204,7 @@ class Controller:
                 if kind in (want, "rejuv"):
                     return key
         for key, kind in slots:
-            if kind is None:
+            if kind is None or kind == "antidote":  # antidotes are drunk on purpose (bot/andy.py), not for life
                 continue
             if want == "hp" and kind == "mp" and (self.mp or 0) >= 70:
                 continue  # a mana potion does nothing for life when the shield is full (3 wasted, 2026-11-01)

@@ -21,6 +21,8 @@ class Task:
     name = "task"
     act = 3  # the act new games start in; town routes assume it
     enter_wp: str | None = None  # ui point on the Act III waypoint tab where the task starts, if it does
+    needs_rejuvs = False  # a dry rejuv stash swaps this task for LK refill runs (bot/supplies.py)
+    antidote_cols: int | None = None  # Act 1 belt columns of antidotes at Akara (None: no opinion; bot/a1town.py)
 
     def __init__(self, cfg: dict) -> None:
         self.cfg = cfg
@@ -49,15 +51,30 @@ CATALOG = [
      "about": "6 super chests at the two bonfire camps. Runes, gems, keys, rejuvs. About a minute a run."},
     {"name": "meph", "title": "Mephisto",
      "about": "Durance of Hate 3, south bank. Chronicle items, statues, essences. About 2 min a run."},
+    {"name": "tunnels", "title": "Ancient Tunnels",
+     "about": "Lost City trap door, area level 85: Archon Plates and other elite bases. About 5 min a run."},
+    {"name": "andy", "title": "Andariel",
+     "about": "Catacombs Level 4. Quest drop every kill: rings (SoJ), statues. About 2-3 min a run. Needs her MF gear."},
+    {"name": "pit", "title": "The Pit",
+     "about": "Tamoe Highland, area level 85: same plate odds as the tunnels, weaker monsters. Route in progress."},
+    {"name": "countess", "title": "The Countess",
+     "about": "Forgotten Tower, Tower Cellar 5: Terror keys and runes. Needs Cold Rupture in Blizzaga's inventory. Fight in progress."},
+    {"name": "baal", "title": "Baal",
+     "about": "Worldstone Keep, five waves at the throne, then Baal. Worusk's End (statue), anything. Route in progress."},
 ]
 ORDER = [t["name"] for t in CATALOG]
 
 
 def _classes() -> dict:
+    from .andariel import Andariel
     from .lk import LowerKurast
     from .meph import Mephisto
+    from .pit import Pit
+    from .tunnels import AncientTunnels
+    from .baal import Baal
+    from .countess import Countess
 
-    return {c.name: c for c in (LowerKurast, Mephisto)}
+    return {c.name: c for c in (LowerKurast, Mephisto, AncientTunnels, Pit, Andariel, Countess, Baal)}
 
 
 def catalog(cfg: dict) -> list[dict]:

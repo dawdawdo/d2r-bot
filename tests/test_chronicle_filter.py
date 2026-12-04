@@ -93,7 +93,9 @@ def test_existing_pickups_kept():
         assert rules[name] == next(r for r in old["rules"] if r["name"] == name)
     assert set(rules["Show BiS uniques"]["equipmentItemCode"]) == {"uvg", "ulc", "usk"}
     assert rules[cf.RULE_AMULETS]["equipmentCategory"] == ["amule"]
-    assert rules[cf.RULE_JEWELS]["itemCode"] == ["jew"]
+    assert rules[cf.RULE_MAGIC_AMULETS]["equipmentRarity"] == ["magic"]  # crafted amulets (Stephen 2026-12-01)
+    assert rules[cf.RULE_MAGIC_AMULETS]["equipmentCategory"] == ["amule"]
+    assert rules[cf.RULE_JEWELS]["equipmentItemCode"] == ["jew"]  # jewels are gear: itemCode alone never showed them
     assert rules["Show Tal Rasha Lidless Eye"]["equipmentItemCode"] == ["oba"]
     assert [r["name"] for r in new["rules"]][:3] == ["Hide all gear", "Hide misc", "Hide gems"]  # later rules win
 
@@ -116,9 +118,12 @@ def test_only_flawless_and_perfect_gems_shown():
     assert not (hidden - high) & _shown(new)  # chipped, flawed, normal
 
 
-def test_all_runes_shown():
+def test_runes_from_ith_up_shown():
+    """2026-11-25 Stephen: stockpile Tal, Ort, Hel, keep Thul and Amn: Ith (r06) to Zod shown. 2026-12-03: El and Eld too;
+    Tir, Nef, Eth hidden."""
     new = cf.build_filter(old_filter(), SNAP_UNIQUE, SNAP_SET)
-    assert {f"r{i:02d}" for i in range(1, 34)} <= _shown(new)
+    assert {f"r{i:02d}" for i in range(6, 34)} | {"r01", "r02"} <= _shown(new)
+    assert not {"r03", "r04", "r05"} & _shown(new)
     assert "Show Pul and higher runes" not in [r["name"] for r in new["rules"]]
 
 
@@ -127,7 +132,7 @@ def test_runeword_bases_shown_after_hide_all_gear():
     names = [r["name"] for r in new["rules"]]
     rules = {r["name"]: r for r in new["rules"]}
     for name in (cf.RULE_BASES, cf.RULE_SOCKETED_BASES):
-        assert set(rules[name]["equipmentItemCode"]) == {"7br", "utp", "uit", "9wc", "7wc", "ci3"}
+        assert set(rules[name]["equipmentItemCode"]) == {"utp", "ci3", "crs", "9wc", "7wc"}  # 12-01: Crystal Sword, Grim Scythe, Giant Thresher back on
         assert rules[name]["equipmentRarity"] == ["normal"]
         assert names.index(name) > names.index("Hide all gear")  # later rules win
     for name in (cf.RULE_SUPERIOR_BASES, cf.RULE_SOCKETED_SUPERIOR_BASES):

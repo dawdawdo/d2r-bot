@@ -34,16 +34,29 @@ CATEGORY_OF = {"rin": "rings", "amu": "amule"}
 # Not gear: jewels and charms have their own any-rarity item rules; the bot only picks the colors it wants.
 ITEM_RULE_CODES = {"jew", "cm1", "cm2", "cm3"}
 
-RUNES = [f"r{i:02d}" for i in range(1, 34)]  # all of them, El to Zod: Stephen needs low ones for cube recipes
+RUNES = ["r01", "r02"] + [f"r{i:02d}" for i in range(6, 34)]  # El, Eld, Ith (r06) to Zod. 2026-11-25 Stephen: stockpile
+# Tal, Ort, Hel; keep Thul and Amn (Spirit / CTA rerolls); Ith cubes into Tal, Ral into Ort (cube.HOLD). 11-21 to 11-25
+# Amn up (Thul and Amn were heading for 99). Was all 33: "Stephen needs low ones for cube recipes". 2026-12-03 Stephen:
+# El and Eld back on ("Please change the filter"); Tir, Nef, Eth stay hidden.
 # Stephen's runeword bases (2026-11-06). Temporary: delete a line when he has enough, then regenerate.
+# 2026-11-15: Mancatcher off (Insight needs a polearm; Mancatcher is a spear).
+# 2026-11-19: Mage Plate (Enigma, max 3 os) and Dusk Shroud (CoH / Fortitude, 4 os) added: both drop from LK
+# chests (chest C tops out at armo75; Archon Plate, qlvl 84, can't drop there).
 RUNEWORD_BASES = {
-    "7br": "Mancatcher",
+    # 2026-11-23 Stephen: "I don't need so many armors - probably only Archon Plate at this point". Mage Plate, Dusk
+    # Shroud and the other elite body armors (added 11-19 for Enigma / CoH / Fortitude) are off.
     "utp": "Archon Plate",
-    "uit": "Monarch",
+    "ci3": "Diadem",
+    # 2026-12-01 Stephen: "let's get those bases back on the list": Damon's Spirit in a Crystal Sword (no Dexterity), and
+    # Insight for his merc and Smoked's (Stephen moves Smoked's Insight to Damon's merc for now)
+    "crs": "Crystal Sword",
     "9wc": "Grim Scythe",
     "7wc": "Giant Thresher",
-    "ci3": "Diadem",
 }
+# 2026-11-30 off (Stephen: "remove any bases ... that I don't need to search for anymore"; the Chronicle queue's
+# next base is the Hunter's Bow): Monarch (added back 11-25 for a 35 % FCR Spirit: Blizzaga has one now), Grim Scythe +
+# Giant Thresher (Insight: level-17 Meditation on Blizzaga's merc, a spare 14 for Smoked's), Flail (Call to Arms: a
+# 5-socket one is in the stash for Smoked's swap; Ohm comes from 4 Gul).
 # Normal quality shows for all of them. Stephen wants these for socketing, and the cube's recipe doesn't take
 # superiors. Diadems are the exception: they're for Charsi's imbue, which does.
 SUPERIOR_BASES = {"ci3"}
@@ -51,6 +64,9 @@ SUPERIOR_BASES = {"ci3"}
 RULE_UNIQUES = "Show Chronicle missing uniques"
 RULE_SETS = "Show Chronicle missing sets"
 RULE_AMULETS = "Show unique amulets"
+# Stephen 2026-12-01: "add magic amulets to the loot filter. I want to try doing a crafted Mara's" (cube: magic amulet +
+# jewel + Ral + perfect amethyst = Caster Amulet). Shown for his own play; the bot still picks only blue "Charm" labels.
+RULE_MAGIC_AMULETS = "Show magic amulets"
 RULE_SET_CATEGORIES = "Show missing set jewelry"  # names over ~32 chars get dropped by the game
 RULE_JEWELS = "Show jewels"
 RULE_RUNES = "Show all runes"
@@ -58,11 +74,48 @@ RULE_BASES = "Show runeword bases"
 RULE_SOCKETED_BASES = "Show socketed runeword bases"
 RULE_SUPERIOR_BASES = "Show superior runeword bases"
 RULE_SOCKETED_SUPERIOR_BASES = "Show socketed superior bases"
+RULE_RW_TARGETS = "Show Chronicle RW bases"  # bot/rw_targets.py: one queue step's base at a time
+RULE_SOCKETED_RW_TARGETS = "Show socketed Chronicle RW bases"
+RULE_TARGETS = "Show target uniques"
+RULE_TARGET_RINGS = "Show target rings (SoJ)"
+RULE_TARGET_SETS = "Show target set items"
+RULE_HIDE_CAPPED = "Hide capped essences"
+# Misc items hidden outright (no show rule matches them). Stephen 2026-11-29: "I am capped on essences of suffering (from
+# Andariel). that's fine, but there's no need to collect them anymore (maybe ever)". The other three essences stay.
+HIDE_CAPPED = {"tes": "Twisted Essence of Suffering (Andariel, Duriel)"}
+# Uniques shown whether or not the Chronicle has them (Stephen 2026-11-25: "leave some uniques on the target loot list
+# even if they are already in my chronicle. For instance, SoJ, Andariel's visage"). By base code: a base shared by
+# several uniques shows them all. Unique rings (SoJ, Bul-Kathos, Raven Frost, Dwarf Star) have their own category rule
+# (RULE_TARGET_RINGS), unique amulets (Mara's, Highlord's) RULE_AMULETS; charms and jewels show at any rarity.
+TARGET_UNIQUES = {
+    "usk": "Andariel's Visage",
+    "uap": "Harlequin Crest (Shako)",
+    "umc": "Verdungo's Hearty Cord",
+    "zhb": "Thundergod's Vigor",
+    "xtb": "War Traveler",
+    "uhm": "Nightwing's Veil (Veil of Steel shares the base)",
+    "uhb": "Shadow Dancer",
+    # Smoked's best in slot (Stephen 2026-11-28: "create a best in slot workup for him and we'll just target that"):
+    # stays shown after the Chronicle records it, until he wears one. Bul-Kathos' ring: the unique-ring rule; Aldur's:
+    # TARGET_SETS; War Traveler (alt boots) shares xtb above.
+    "pa9": "Herald of Zakarum (+2 Paladin, +2 Combat skills, +50 all res): Smoked's shield",
+    # Smoked's upgrades as they come, on the way to the best in slot (Stephen 2026-11-28: "if there are better interim
+    # items, I would like to keep those"). All four are in the Chronicle; none is in the stash. His fire res is 60.
+    "ulg": "Laying of Hands (+50% fire res): over Magefist while Smoked has Spirit (FCR 85, still the 75 breakpoint)",
+    "lbt": "Hotspur (+45% fire res, +15% max fire res): over Goblin Toe until Aldur's",
+    "xlb": "Infernostride (+30% fire res, +10% max fire res): over Goblin Toe until Aldur's",
+    "xvb": "Waterwalk (+45-65 life, +5% max fire res, 20% FRW): over Goblin Toe until Aldur's",
+}
+# Set items shown whether or not the Chronicle has them, by base code (same idea as TARGET_UNIQUES).
+TARGET_SETS = {
+    "xtb": "Aldur's Advance (+40-50% fire res, +50 life, 40% FRW): Smoked's boots (Blizzaga wears the only one)",
+}
 # Removed on regenerating. Gems: "Show flawless and perfect gems" (his) plus "Show lower gems" (2026-11-07,
 # for cube recipes) are kept as they are; these old names showed the lower grades.
 OLD_NAMES = {"Show Chronicle missing set jewelry", "Show all other gems", "Show all Gems", "Show Pul and higher runes"}
-GENERATED = {RULE_UNIQUES, RULE_SETS, RULE_AMULETS, RULE_SET_CATEGORIES, RULE_JEWELS, RULE_RUNES, RULE_BASES,
-             RULE_SOCKETED_BASES, RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES} | OLD_NAMES
+GENERATED = {RULE_UNIQUES, RULE_SETS, RULE_AMULETS, RULE_MAGIC_AMULETS, RULE_SET_CATEGORIES, RULE_JEWELS, RULE_RUNES,
+             RULE_BASES, RULE_SOCKETED_BASES, RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES, RULE_TARGETS,
+             RULE_TARGET_RINGS, RULE_TARGET_SETS, RULE_HIDE_CAPPED, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS} | OLD_NAMES
 
 
 @dataclass
@@ -128,7 +181,7 @@ def _code_rule(name: str, rarity: str, codes: set[str]) -> list[dict]:
     return [_show(name, equipmentRarity=[rarity], equipmentItemCode=sorted(gear))] if gear else []
 
 
-def build_filter(old: dict, unique_codes: set[str], set_codes: set[str]) -> dict:
+def build_filter(old: dict, unique_codes: set[str], set_codes: set[str], rw_codes=frozenset()) -> dict:
     """The filter with its generated rules replaced and any old rarity + itemCode rule fixed. Others are untouched."""
     stray = set_codes & ITEM_RULE_CODES
     if stray:
@@ -141,8 +194,14 @@ def build_filter(old: dict, unique_codes: set[str], set_codes: set[str]) -> dict
         elif r["name"] == "Show Tal Rasha Lidless Eye" and "itemCode" in r:
             del r["itemCode"]
             r["equipmentItemCode"] = ["oba"]
-    new = [_show(RULE_JEWELS, itemCode=["jew"]),  # Rainbow Facet; a jewel may not count as gear
-           _show(RULE_AMULETS, equipmentRarity=["unique"], equipmentCategory=["amule"])]  # Mara's, Highlord's, Atma's
+    # Jewels count as gear, like charms: "Hide all gear" hides them and an itemCode-only show rule doesn't bring them back
+    # (2026-11-26: Stephen found "Show charms" with nothing ticked in the game's editor and ticked them, which wrote
+    # equipmentItemCode). Both keys, as his fixed charm rule has
+    new = [_show(RULE_JEWELS, equipmentItemCode=["jew"], itemCode=["jew"]),  # Rainbow Facet, rainbow jewels
+           _show(RULE_AMULETS, equipmentRarity=["unique"], equipmentCategory=["amule"]),  # Mara's, Highlord's, Atma's
+           _show(RULE_MAGIC_AMULETS, equipmentRarity=["magic"], equipmentCategory=["amule"]),  # crafting bases
+           _show(RULE_TARGET_RINGS, equipmentRarity=["unique"], equipmentCategory=["rings"])]  # SoJ, BK, Raven Frost
+    new += _code_rule(RULE_TARGETS, "unique", set(TARGET_UNIQUES)) + _code_rule(RULE_TARGET_SETS, "set", set(TARGET_SETS))
     if cats := sorted(CATEGORY_OF[c] for c in set_codes & set(CATEGORY_OF)):
         new.append(_show(RULE_SET_CATEGORIES, equipmentRarity=["set"], equipmentCategory=cats))
     new += _code_rule(RULE_UNIQUES, "unique", unique_codes) + _code_rule(RULE_SETS, "set", set_codes)
@@ -156,6 +215,12 @@ def build_filter(old: dict, unique_codes: set[str], set_codes: set[str]) -> dict
             if codes:
                 bases = dict(equipmentRarity=[rarity], equipmentItemCode=sorted(codes))
                 new += [_show(plain, **bases), {**_show(socketed, **bases), "filterEtherealSocketed": True}]
+    if rw_codes := set(rw_codes) - set(RUNEWORD_BASES):
+        bases = dict(equipmentRarity=["normal"], equipmentItemCode=sorted(rw_codes))
+        new += [_show(RULE_RW_TARGETS, **bases), {**_show(RULE_SOCKETED_RW_TARGETS, **bases), "filterEtherealSocketed": True}]
+    if HIDE_CAPPED:
+        new.append({"name": RULE_HIDE_CAPPED, "enabled": True, "ruleType": "hide", "filterEtherealSocketed": False,
+                    "itemCode": sorted(HIDE_CAPPED)})
     return {**old, "rules": rules + new}
 
 
@@ -163,12 +228,15 @@ def _rule_codes(flt: dict, name: str) -> set[str]:
     return {c for r in flt["rules"] if r["name"] == name for c in r.get("equipmentItemCode", []) + r.get("itemCode", [])}
 
 
-def up_to_date(flt: dict, unique_codes: set[str], set_codes: set[str]) -> bool:
+def up_to_date(flt: dict, unique_codes: set[str], set_codes: set[str], rw_codes=frozenset()) -> bool:
     """Does this filter already show exactly what the Chronicle still needs?"""
-    want = build_filter(flt, unique_codes, set_codes)
+    want = build_filter(flt, unique_codes, set_codes, rw_codes)
+    if not {r["name"] for r in want["rules"]} <= {r["name"] for r in flt["rules"]}:
+        return False  # a generated rule is missing (the ring rule has no codes to compare)
     return all(_rule_codes(flt, n) == _rule_codes(want, n)
                for n in (RULE_UNIQUES, RULE_SETS, RULE_RUNES, RULE_BASES, RULE_SOCKETED_BASES,
-                         RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES))
+                         RULE_SUPERIOR_BASES, RULE_SOCKETED_SUPERIOR_BASES, RULE_TARGETS, RULE_TARGET_RINGS,
+                         RULE_TARGET_SETS, RULE_HIDE_CAPPED, RULE_RW_TARGETS, RULE_SOCKETED_RW_TARGETS))
 
 
 def save_dir(cfg: dict) -> Path:
@@ -194,6 +262,7 @@ def report(cfg: dict, stash: Path | None = None, tables: Path | None = None) -> 
     miss_u, miss_s = missing(uniques, sets, chron)
     unique_codes, set_codes = {r["code"] for r in miss_u}, {r["item"] for r in miss_s}
     live = live_filter(cfg)
+    rw = runeword_report(cfg, chron)
     return {
         "uniques": {"found": len(chron.uniques), "total": len(eligible(uniques)), "codes": len(unique_codes)},
         "sets": {"found": len(chron.sets), "total": len(eligible(sets)), "codes": len(set_codes)},
@@ -201,5 +270,23 @@ def report(cfg: dict, stash: Path | None = None, tables: Path | None = None) -> 
         "missing_uniques": [{"name": r["index"], "code": r["code"]} for r in miss_u],
         "missing_sets": [{"name": r["index"], "code": r["item"]} for r in miss_s],
         "unique_codes": sorted(unique_codes), "set_codes": sorted(set_codes),
-        "up_to_date": live.exists() and up_to_date(read_filter(live), unique_codes, set_codes),
+        "up_to_date": live.exists() and up_to_date(read_filter(live), unique_codes, set_codes, set(rw["codes"])),
+        "rw": rw, "rw_codes": rw["codes"],
     }
+
+
+def runeword_report(cfg: dict, chron: Chronicle) -> dict:
+    """Runeword part of the Chronicle (bot/rw_targets.py): queue steps, the base codes to show, socketed bases in the
+    stash and what they can become. A read failure leaves the queue empty rather than breaking the report."""
+    from . import rw_targets as rt
+
+    lcfg = cfg.get("loot") or {}
+    try:
+        t = rt.load()
+        counts, socketed = rt.stash_bases(rt.stash_items(cfg), t, chron.runewords)
+        steps = rt.targets(chron.runewords, t, counts, active=lcfg.get("rw_targets_active", rt.ACTIVE),
+                           cap=lcfg.get("rw_target_cap", rt.CAP), filter_codes=set(RUNEWORD_BASES))
+        return {"missing": len(rt.missing(chron.runewords, t)), "total": len(t.runewords), "steps": steps,
+                "codes": sorted(s["code"] for s in steps if s["shown"]), "stash_bases": socketed, "error": None}
+    except Exception as e:  # noqa: BLE001 - the uniques/sets report must not depend on this
+        return {"missing": None, "total": None, "steps": [], "codes": [], "stash_bases": [], "error": str(e)}

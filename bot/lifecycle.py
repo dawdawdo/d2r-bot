@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from pathlib import Path
 
 import cv2
@@ -59,6 +60,12 @@ def select_character(bot: Controller) -> None:
     (2026-11-04: Play put the bot on ThroatCutter). Not found = stop the session, never Play on a guess."""
     name = bot.cfg["game"]["character"]
     row = find_character(bot.capture.grab(), name)
+    if row is None and "offline_tab" in bot.cfg.get("ui", {}):
+        # started through Battle.net (GLaDOS), D2R opens on the Online tab: the offline characters are one tab over
+        log.info("%s not in the list: trying the Offline tab", name)
+        bot.click_ui("offline_tab")
+        bot.kill.sleep(1.0)
+        row = find_character(bot.capture.grab(), name)
     if row is None:
         bot.save_failure("character_not_found")
         bot.kill.trip(f"character {name} not found on the main menu")
@@ -110,7 +117,7 @@ def ensure_main_menu(bot: Controller) -> None:
     while True:  # right after launch: intro videos/splash screens -> press space to skip
         # D2R restores its saved window size late in startup, undoing the resize at launch (Stephen had
         # resized it while playing, 2026-11-06), and at another size nothing matches
-        bot.window.set_client_size(*bot.cfg["game"]["resolution"])
+        windowed(bot.window, bot.input, bot.cfg["game"]["resolution"])
         state = bot.observe()
         if state in known:
             break
@@ -119,6 +126,8 @@ def ensure_main_menu(bot: Controller) -> None:
             raise BotError(f"stuck in state {state!r} trying to reach the main menu")
         if state == "unknown":
             bot.press("space")
+        elif state == "wp_menu":  # a waypoint panel left open (2026-11-14 06:20: 90 s waiting, then a failed run)
+            bot.press("esc")
         bot.kill.sleep(2.0)
     if state == "title":
         to_main_menu(bot)
@@ -132,12 +141,43 @@ def ensure_main_menu(bot: Controller) -> None:
         save_and_exit(bot)
 
 
+def _wait_out_loading(bot: Controller) -> None:
+    if bot.observe() == "loading":
+        try:
+            bot.wait_for(("in_game", "esc_menu", "main_menu"), T_LOAD)
+        except BotError:
+            pass
+        bot.sleep(0.5)
+
+
 def save_and_exit(bot: Controller) -> None:
     """Esc menu -> Save and Exit -> main menu. Sets bot.died_on_exit when the life orb was empty on the way
     out (a chicken that came too late: 2026-11-01 22:00 "You have died" behind a chicken; the corpse
     must be picked up next game)."""
     bot.guard(False)  # we're leaving; don't raise Chicken while trying to exit
-    bot.died_on_exit = False
+    for _ in range(2):  # an open waypoint panel covers the life orb: it read 0 % and this took her for dead
+        if bot.observe() != "wp_menu":  # (2026-11-13 09:40, 2026-11-14 06:17: then timed out on the main menu)
+            break
+        bot.press("esc")
+        bot.kill.sleep(0.6)
+    bot.died_on_exit = bot.hp is not None and bot.hp <= 1
+    if bot.died_on_exit:
+        # "You have died / Press ESC to continue": that Esc respawns her in town through a load, and the
+        # 3 Esc attempts below used to burn out on it (2026-11-10 02:16 and 07:45: deaths logged as
+        # "could not open the esc menu")
+        log.warning("died: dismissing the death screen before save & exit")
+        bot.press("esc")
+        bot.sleep(1.0)
+        if bot.observe() == "esc_menu":
+            # alive after all: a nearly empty orb (27 of 345 life, 2026-11-14 06:57) reads as 0-1 %. That Esc opened the
+            # game menu; the old path then toggled it shut and "Save and Exit" landed on the waypoint she stood on
+            log.info("not dead (the Esc opened the game menu): saving & exiting")
+            bot.died_on_exit = False
+            bot.click_ui("save_and_exit")
+            bot.wait_for("main_menu", T_LOAD)
+            log.info("back at main menu")
+            return
+        _wait_out_loading(bot)
     for tries in range(2):
         for attempt in range(3):
             bot.press("esc")
@@ -149,7 +189,8 @@ def save_and_exit(bot: Controller) -> None:
                     return
                 if bot.hp is not None and bot.hp <= 1:
                     bot.died_on_exit = True
-                log.info("esc menu not up (attempt %d)", attempt + 1)
+                log.info("esc menu not up (attempt %d, state %s)", attempt + 1, bot.state)
+                _wait_out_loading(bot)  # an Esc that landed on the death screen started a load
         else:
             raise BotError("could not open the esc menu")
         bot.click_ui("save_and_exit")
@@ -163,3 +204,19 @@ def save_and_exit(bot: Controller) -> None:
             # the click did nothing (2026-11-01 21:31, after an Ormus miss: 45 s in town): again
             log.info("save & exit click didn't take; again")
     log.info("back at main menu")
+
+
+def windowed(window, inp, size) -> bool:
+    """Game window at `size`: out of fullscreen first (Stephen played GLaDOS fullscreen 2026-11-08: a 1920x1080
+    fullscreen window ignores resizes and nothing matched for 90 s). True if it is now that size."""
+    if getattr(window, "is_fullscreen", lambda: False)():
+        log.info("game is fullscreen: Alt+Enter")
+        window.focus()
+        time.sleep(0.3)
+        inp.key_down("alt")
+        inp.key_down("enter")
+        time.sleep(0.05)
+        inp.key_up("enter")
+        inp.key_up("alt")
+        time.sleep(2.0)
+    return window.set_client_size(*size)
