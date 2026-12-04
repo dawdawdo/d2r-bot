@@ -483,6 +483,8 @@ TEACH_AMBIGUOUS = 0.6  # a fix is dropped when another shift has this share of i
                        # among a monster pack got (96, 47) where the good run had (115, -96), and the route was lost)
 TEACH_RETRIES = 2    # a click that didn't move her is made again this many times
 TEACH_AHEAD = 4      # the route's views looked at past the current one (a landing a step or two ahead)
+TEACH_LOST = 3       # unmatched views in a row: lost, no more blind clicks
+TEACH_STAYED_MAX = 8  # clicks that didn't move her: stuck (hits, or a click the game ignores)
 
 
 BOT_ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "summoner_route_bot"  # her own run along his route (teach_replay)
@@ -549,10 +551,15 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     mine = []  # (click, full frame after it) of the clicks that moved her: her own route if she arrives
     frame = bot.capture.grab()
     prev = orb_features(frame)
-    j, target, clicks, retries, stuck = -1, -1, 0, 0, 0
+    j, target, clicks, retries, stuck, lost = -1, -1, 0, 0, 0, 0
     arrived, shift, nf = False, np.zeros(2), 0
     while clicks < 2 * n + 10:
         bot.check()
+        if lost >= TEACH_LOST or retries >= TEACH_STAYED_MAX:
+            # blind clicks walk her into packs: 12-04 17:51 four "no match" clicks on, every hop blocked by hits, a
+            # chicken at 20 %
+            log.info("summoner teach: giving up (%d unmatched in a row, %d blocked clicks)", lost, retries)
+            break
         cands = []
         for m in range(max(0, j - 1), min(n, j + TEACH_AHEAD + 1)):
             r = orb_shift(feats[route[m]["i"]], prev, max_shift=TEACH_SHIFT, ratio=TEACH_AMBIGUOUS)
@@ -562,10 +569,11 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             nf, m, shift = max(cands, key=lambda c: c[0])
             while m + 1 < n and still[m + 1]:  # his views repeat where a click didn't move him: the last of them
                 m += 1
-            j, how = m, f"at view {m} ({nf} features)"
+            j, how, lost = m, f"at view {m} ({nf} features)", 0
         else:
             shift, nf = np.zeros(2), 0
             j, how = max(j, target), "no match"
+            lost += j >= 0
         if j >= n - 1:
             arrived = nf >= TEACH_ARRIVED
             break
@@ -575,6 +583,12 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         if nxt == target and stuck >= TEACH_RETRIES:  # the same click keeps not moving her: the next one
             nxt, stuck = min(nxt + 1, n - 1), 0
         st = route[nxt]
+        x, y = st["click"][0] + shift[0], st["click"][1] + shift[1]
+        if not (20 <= x <= 1260 and 60 <= y <= CLICK_Y_MAX) and float(np.hypot(*shift)) > 15 and j >= 0:
+            # the shifted click is off the clickable ground (12-04 17:44: y 651 clamped to 630, the HUD's edge, took
+            # 57 clicks that never teleported): first the short hop to where the route stood, then its click
+            st = {"i": f"{route[j]['i']} (back on the route)", "click": [CENTER[0], CENTER[1]]}
+            nxt = target
         x = int(np.clip(st["click"][0] + shift[0], 20, 1260))
         y = int(np.clip(st["click"][1] + shift[1], 60, CLICK_Y_MAX))
         bot.press(tp)
@@ -588,12 +602,12 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         stuck = stuck + 1 if stayed and nxt == target else (1 if stayed else 0)
         retries += stayed
         target = nxt
-        log.info("summoner teach: %s, shift (%.0f, %.0f) -> click %d %s at (%d, %d); moved %s%s", how, shift[0],
+        log.info("summoner teach: %s, shift (%.0f, %.0f) -> click %s %s at (%d, %d); moved %s%s", how, shift[0],
                  shift[1], st["i"], st["click"], x, y, "?" if mv is None else f"({mv[0][0]:.0f}, {mv[0][1]:.0f}) "
                  f"{mv[1]}", " - STAYED" if stayed else "")
-        if shots is not None:
+        if shots is not None and isinstance(st["i"], int):
             cv2.imwrite(str(shots / f"teach_{clicks:02d}_{st['i']:02d}.jpg"), cv2.resize(frame, None, fx=0.5, fy=0.5))
-        if not stayed:
+        if not stayed and isinstance(st["i"], int):
             mine.append(((x, y), frame))
         prev = cur
     end = shift if arrived else np.zeros(2)
