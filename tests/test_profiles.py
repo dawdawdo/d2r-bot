@@ -26,7 +26,7 @@ def test_smoked_profile_replaces_skills_and_protected(cfg):
     assert "blizzard" not in sk and "frozen_armor" not in sk  # replaced whole, not merged
     assert cfg["hotkeys"]["buffs"] == ["holy_shield"]
     assert cfg["hotkeys"]["warcries"] == []
-    assert cfg["inventory"]["protected"] == []
+    assert cfg["inventory"]["protected"] == [[3, 0, 7, 4]]  # his own columns, not Blizzaga's list (replaced whole)
     assert cfg["hotkeys"]["potions"] == ["1", "2", "3", "4"]  # untouched keys stay
 
 
