@@ -1804,7 +1804,8 @@ def town_to_lower_kurast(bot: Controller, arrived_check=None, stow: bool = False
 
 WP_TAB = {"wp_lost_city": "wp_tab_act2", "wp_arcane_sanctuary": "wp_tab_act2", "wp_black_marsh": "wp_tab_act1",
           "wp_outer_cloister": "wp_tab_act1",
-          "wp_catacombs_2": "wp_tab_act1", "wp_worldstone_2": "wp_tab_act5"}  # ui points not on the Act III tab -> their tab
+          "wp_catacombs_2": "wp_tab_act1", "wp_worldstone_2": "wp_tab_act5",
+          "wp_halls_of_pain": "wp_tab_act5"}  # ui points not on the Act III tab -> their tab
 
 
 def town_to_wp(bot: Controller, dest: str, area: str | None, arrived_check=None, stow: bool = False) -> None:

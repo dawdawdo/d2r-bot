@@ -6,6 +6,7 @@
   python tools/record_route.py --duriel --players 1    # town -> Canyon -> true tomb -> Duriel (or record_duriel.bat)
   python tools/record_route.py --tunnels               # Lost City WP -> Ancient Tunnels entrance (F9) -> the tunnels
   python tools/record_route.py --summoner --players 1  # Arcane Sanctuary WP -> the Summoner -> the kill (Blizzaga)
+  python tools/record_route.py --nihlathak --players 1  # Halls of Pain WP -> Halls of Vaught (F9) -> Nihlathak (Blizzaga)
 
 --duriel records from the spawn, so his waypoint clicks are in it too. F9 on arriving in each new area (Canyon,
 tomb, Duriel's chamber): each area gets its own automap canvas.
@@ -48,7 +49,11 @@ TASKS = {2: "teleport to the Level 3 stairs and click them",
                     "tunnels, then clear them as you normally would (pick up what you want)",
          "summoner": "teleport from the Arcane Sanctuary waypoint to the Summoner. For the bot to replay it: DON'T walk "
                      "first, use SINGLE right-clicks (don't hold the button), wait ~1 s for each teleport to land before "
-                     "the next, and keep the automap OFF. At the Summoner just press F10 (no need to fight him)"}
+                     "the next, and keep the automap OFF. At the Summoner just press F10 (no need to fight him)",
+         "nihlathak": "teleport from the Halls of Pain waypoint to the stairs down to the Halls of Vaught and LEFT-click "
+                      "them. When the Halls of Vaught has loaded, press F9, then teleport to Nihlathak. As for the "
+                      "Summoner: DON'T walk, SINGLE right-clicks ~1 s apart (don't hold the button), automap OFF. "
+                      "When Nihlathak is on screen press F10 (no need to fight him)"}
 
 
 def start_duriel(bot, players) -> AutomapOdometer:
@@ -70,6 +75,8 @@ def main() -> int:
     ap.add_argument("--duriel", action="store_true")
     ap.add_argument("--tunnels", action="store_true", help="Lost City -> Ancient Tunnels (F9 inside)")
     ap.add_argument("--summoner", action="store_true", help="Arcane Sanctuary WP -> the Summoner (2026-12-03)")
+    ap.add_argument("--nihlathak", action="store_true",
+                    help="Halls of Pain WP -> Halls of Vaught (F9 on arrival) -> Nihlathak (2026-12-05)")
     ap.add_argument("--players", type=int, default=None, help="/players N before handing over (Meph: 1)")
     args = ap.parse_args()
 
@@ -77,8 +84,10 @@ def main() -> int:
     cfg = s.cfg
     maps = ROOT / "maps" / cfg["game"]["route"]
     folder = maps / ("duriel_route" if args.duriel else "tunnels_route" if args.tunnels else
-                     "summoner_route" if args.summoner else f"durance{args.level}_route")
-    legs = args.duriel or args.tunnels or args.summoner  # own automap canvas per area, from a fresh odometer
+                     "summoner_route" if args.summoner else "nihlathak_route" if args.nihlathak else
+                     f"durance{args.level}_route")
+    legs = args.duriel or args.tunnels or args.summoner or args.nihlathak  # own canvas per area, from a fresh odometer
+    teach = args.summoner or args.nihlathak  # replayed by matching views (bot/summoner.teach_replay): automap off
     if folder.exists():
         shutil.move(str(folder), str(folder.with_name(f"{folder.name}_{time.strftime('%Y%m%d-%H%M%S')}")))
     b = open_backend(cfg["game"]["window_title"], launch_exe=cfg["game"]["exe"])
@@ -99,11 +108,11 @@ def main() -> int:
             to_durance2(bot, dest="wp_lost_city")
             bot.sleep(2.0)
             odo = AutomapOdometer(ensure_automap(bot))
-        elif args.summoner:
+        elif teach:
             # The sanctuary's automap strokes are gray like its stone: no colour style isolates them (12-02 probes), so
             # the odometer may lose its fix; every click is saved with the view after it either way, which is what
             # the replay needs
-            to_durance2(bot, dest="wp_arcane_sanctuary", merc=True)
+            to_durance2(bot, dest="wp_arcane_sanctuary" if args.summoner else "wp_halls_of_pain", merc=True)
             bot.sleep(2.0)
             if args.players and not set_players(bot, args.players):
                 print(f"!!! /players {args.players} not confirmed: type it yourself in chat", flush=True)
@@ -131,10 +140,11 @@ def main() -> int:
         rec = RouteRecorder(b.capture, odo, (x, y), folder, cursor=cursor,
                             fresh_odo=AutomapOdometer if legs else None)
         clicks.start(rec.on_click, rec.on_release)
-        task = "duriel" if args.duriel else "tunnels" if args.tunnels else "summoner" if args.summoner else args.level
-        if args.summoner and automap_shown(bot.capture.grab()):
+        task = ("duriel" if args.duriel else "tunnels" if args.tunnels else "summoner" if args.summoner else
+                "nihlathak" if args.nihlathak else args.level)
+        if teach and automap_shown(bot.capture.grab()):
             bot.press("tab")  # off: the replay matches views without the overlay (12-03: it fooled the matching)
-        print(f"\n*** YOUR TURN: {TASKS[task]}." + ("" if args.summoner else " Keep the automap (Tab) on.") + "\n"
+        print(f"\n*** YOUR TURN: {TASKS[task]}." + ("" if teach else " Keep the automap (Tab) on.") + "\n"
               "*** Press F10 when you're done (or to give up). F12 = emergency stop.\n", flush=True)
         while not done.is_set():
             if legs and leg.is_set():
