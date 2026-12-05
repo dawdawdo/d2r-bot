@@ -487,6 +487,8 @@ TEACH_LOST = 3       # unmatched views in a row: lost, no more blind clicks
 TEACH_STAYED_MAX = 6  # clicks in a row that didn't move her: stuck (12-04 21:04 a total of 8 over 34 clicks, mostly
                       # single hits mid-cast, gave up a route that was on track)
 TEACH_RECENTER = 60  # screen px off the route after a blocked click: the short hop back onto it first
+TEACH_FINISH = 3     # extra clicks at the end when the last views don't match within TEACH_SHIFT
+TEACH_FINISH_SHIFT = 400.0  # ... looked for this far off (only the route's last 3 views: his platform is distinctive)
 
 
 BOT_ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "summoner_route_bot"  # her own run along his route (teach_replay)
@@ -616,6 +618,31 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         if not stayed and isinstance(st["i"], int):
             mine.append(((x, y), frame))
         prev = cur
+    for _ in range(TEACH_FINISH if not arrived and lost < TEACH_LOST and blocked < TEACH_STAYED_MAX else 0):
+        # the last views didn't match within TEACH_SHIFT (12-04 21:16: at view 28 by dead reckoning, 0 features): a
+        # wider look at the route's last views, and their click from wherever she is
+        prev = orb_features(bot.capture.grab())
+        cands = []
+        for m in range(max(0, n - 3), n):
+            r = orb_shift(feats[route[m]["i"]], prev, max_shift=TEACH_FINISH_SHIFT, ratio=TEACH_AMBIGUOUS)
+            if r is not None and r[1] >= TEACH_INLIERS:
+                cands.append((r[1], m, r[0]))
+        if not cands:
+            break
+        nf, m, shift = max(cands, key=lambda c: c[0])
+        if m == n - 1:
+            arrived = nf >= TEACH_ARRIVED
+            log.info("summoner teach: finish: at the last view (%d features, shift (%.0f, %.0f))", nf, *shift)
+            break
+        st = route[m + 1]
+        x = int(np.clip(st["click"][0] + shift[0], 20, 1260))
+        y = int(np.clip(st["click"][1] + shift[1], 60, CLICK_Y_MAX))
+        log.info("summoner teach: finish: at view %d (%d features), shift (%.0f, %.0f) -> click %d at (%d, %d)", m, nf,
+                 shift[0], shift[1], st["i"], x, y)
+        bot.press(tp)
+        bot.click(x, y, "right", hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)
+        clicks += 1
     end = shift if arrived else np.zeros(2)
     aim = [(int(np.clip(c["click"][0] + end[0], 40, 1240)), int(np.clip(c["click"][1] + end[1], 60, CLICK_Y_MAX)))
            for c in casts]
