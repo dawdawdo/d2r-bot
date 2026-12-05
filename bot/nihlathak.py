@@ -364,6 +364,10 @@ class NihlathakFight(TeachFight):
                     bot.press(sk["glacial_spike"])
                     at_him = casts % 2 == 0
                     cx, cy = (tx, ty) if at_him else (0.5 * (tx + CENTER[0]), 0.5 * (ty + CENTER[1]))
+                # the skill must be selected before the click lands: right after the route it's Teleport, and a click
+                # that beat the key teleported her onto his spot, into his pack (12-05 16:31/16:35: fight frames with
+                # her in another part of the hall; town.cast_buffs waits 0.1 s the same way)
+                bot.kill.sleep(0.25 if casts == 0 else 0.1)
                 bot.click(int(cx), int(cy), "right", hover=0)
                 casts += 1
                 bot.sleep(0.3)
