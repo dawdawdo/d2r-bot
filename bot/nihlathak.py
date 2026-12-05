@@ -193,6 +193,30 @@ MARK_INSIDE = 150  # screen px: the mark this far inside the view's edges where 
                    # at her view 7 it sat at x 1244, and 30 px off the route it was out of view)
 
 
+def stairs_near(bot, p: tuple[int, int], route: list[dict], feats: dict, aim: tuple[int, int], rounds: int = 4) -> bool:
+    """Through the stairs from near them: her recorded stairs views place them exactly when they match; when they don't
+    (12-05 16:28: she came at them from the other side), one click toward the mark's estimate walks her closer, and
+    the views (or a fresh mark reading) are tried again from there. The old way clicked the same stale estimate 7
+    times while she stood beside the pit."""
+    for _ in range(rounds):
+        q = stairs_by_views(bot, route, feats, aim, hops=1)
+        if q is not None:
+            if take_stairs(bot, q, [(0, 0), (0, -20), (-25, 0)]):
+                return True
+            continue
+        if take_stairs(bot, p, [(0, 0)]):
+            return True
+        off = stairs_mark(bot.capture.grab())
+        if off is not None:
+            w = off * MARK_SCALE
+            p = (int(np.clip(CENTER_X + w[0] + STAIRS_FROM_MARK[0], 40, 1240)),
+                 int(np.clip(CENTER_Y + w[1] + STAIRS_FROM_MARK[1], 60, 600)))
+            log.info("nihlathak: stairs mark read again: stairs at %s", p)
+        else:  # her marker covers it: she walked most of the way toward the estimate
+            p = (int(CENTER_X + 0.3 * (p[0] - CENTER_X)), int(CENTER_Y + 0.3 * (p[1] - CENTER_Y)))
+    return take_stairs(bot, p, MARK_TRIES)
+
+
 def mark_from(folder: Path, route: list[dict]) -> int | None:
     """Index of the route's first view with the stairs' mark well inside it (her leg 0: view 10), or None."""
     for k, st in enumerate(route):
@@ -421,10 +445,7 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
         log.info("nihlathak: leg 0 %s: by the stairs' automap mark", f"to view {k} ({'at it' if t0['arrived'] else 'lost at ' + str(t0['last'])})"
                  if k is not None else "arrived but the stairs click failed" if t0["arrived"] else f"lost at view {t0['last']}")
         p = to_stairs_by_mark(bot)
-        q = stairs_by_views(bot, full[0], full[2], tuple(full[1][0]["click"])) if p is not None else None
-        if q is not None and take_stairs(bot, q):
-            p = q
-        elif p is None or not take_stairs(bot, p, MARK_TRIES):
+        if p is None or not stairs_near(bot, p, full[0], full[2], tuple(full[1][0]["click"])):
             bot.save_failure("nihlathak_stairs")
             raise BotError(f"nihlathak: no way to the Halls of Vaught stairs (route last matched view {t0['last']}, "
                            f"{t0['end_features']} features; mark {'not ' if p is None else ''}reached)")
