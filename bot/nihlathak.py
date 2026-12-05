@@ -189,11 +189,18 @@ def stairs_by_views(bot, route: list[dict], feats: dict, aim: tuple[int, int], h
     return None
 
 
+MARK_INSIDE = 150  # screen px: the mark this far inside the view's edges where the route hands over to it (12-05 16:22:
+                   # at her view 7 it sat at x 1244, and 30 px off the route it was out of view)
+
+
 def mark_from(folder: Path, route: list[dict]) -> int | None:
-    """Index of the route's first view with the stairs' mark in it (her leg 0: view 7), or None."""
+    """Index of the route's first view with the stairs' mark well inside it (her leg 0: view 10), or None."""
     for k, st in enumerate(route):
-        if stairs_mark(cv2.imread(str(folder / st["view"]))) is not None:
-            return k
+        off = stairs_mark(cv2.imread(str(folder / st["view"])))
+        if off is not None:
+            x, y = MARK_C[0] + off[0], MARK_C[1] + off[1]
+            if MARK_INSIDE <= x <= 1280 - MARK_INSIDE and MARK_INSIDE <= y <= 590 - MARK_INSIDE / 2:
+                return k
     return None
 
 
