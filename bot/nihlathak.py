@@ -405,7 +405,8 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     bot.sleep(0.5)  # the first click of leg 1 is made from the arrival spot, unshifted: let the view settle
     automap_on(bot, look=0.6)
     folder, parts, record = leg_parts(1)
-    t1 = teach_replay(bot, folder, shots=_sub(shots, "leg1"), record=record, parts=parts, tag="nihlathak leg 1")
+    t1 = teach_replay(bot, folder, shots=_sub(shots, "leg1"), record=record, parts=parts, tag="nihlathak leg 1",
+                      lost_max=4, finish_lost=True)
     clicks = t0["clicks"] + t1["clicks"]
     if not t1["arrived"]:  # no fight in the wrong place (the Summoner's 12-04 lesson)
         raise BotError(f"nihlathak: Halls of Vaught route lost (last matched view {t1['last']}, "

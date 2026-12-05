@@ -540,7 +540,8 @@ def still_views(route: list[dict], feats: dict) -> list[bool]:
 
 
 def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, record: Path | None = None,
-                 parts: tuple | None = None, tag: str = "summoner teach") -> dict:
+                 parts: tuple | None = None, tag: str = "summoner teach", lost_max: int = TEACH_LOST,
+                 finish_lost: bool = False) -> dict:
     """The recorded teleports from the Arcane Sanctuary waypoint to the Summoner's platform. The map is the same every
     game (offline: the seed stays with the character), so a click made from where the route stood lands where it
     landed. Before each click: which of the route's next views ours matches best (and how far it's shifted) says where
@@ -549,7 +550,9 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     move the recorder are skipped, and one that doesn't move her (hit while casting) is made again.
     {"steps", "clicks", "retries", "arrived", "aim": the casts at the Summoner, shifted the same way}.
     `parts`: (route, casts, features) when the caller cut them itself (bot/nihlathak.py: one leg of a longer
-    recording); `tag` starts the log lines."""
+    recording); `tag` starts the log lines; `lost_max`: unmatched views in a row that end the route; `finish_lost`: the
+    wider look at the route's last views even after that (it clicks only on a match: 12-05 16:16 Nihlathak's leg 1 gave
+    up three clicks from the end, its blind clicks right)."""
     folder = folder or route_dir()
     route, casts, feats = parts if parts is not None else route_parts(folder)
     still = still_views(route, feats)
@@ -563,7 +566,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     arrived, shift, nf = False, np.zeros(2), 0
     while clicks < 2 * n + 10:
         bot.check()
-        if lost >= TEACH_LOST or blocked >= TEACH_STAYED_MAX:
+        if lost >= lost_max or blocked >= TEACH_STAYED_MAX:
             # blind clicks walk her into packs: 12-04 17:51 four "no match" clicks on, every hop blocked by hits, a
             # chicken at 20 %
             log.info("%s: giving up (%d unmatched in a row, %d blocked clicks in a row)", tag, lost, blocked)
@@ -630,7 +633,8 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         if not stayed and isinstance(st["i"], int):
             mine.append(((x, y), frame))
         prev = cur
-    for _ in range(TEACH_FINISH if not arrived and lost < TEACH_LOST and blocked < TEACH_STAYED_MAX else 0):
+    for _ in range(TEACH_FINISH if not arrived and (finish_lost or lost < lost_max) and blocked < TEACH_STAYED_MAX
+                   else 0):
         # the last views didn't match within TEACH_SHIFT (12-04 21:16: at view 28 by dead reckoning, 0 features): a
         # wider look at the route's last views, and their click from wherever she is
         prev = orb_features(bot.capture.grab())
