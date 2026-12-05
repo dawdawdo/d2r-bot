@@ -1,5 +1,7 @@
 # Progress
 
+**2026-12-05 05:35: Hate key drought.** No Hate key since ~00:55 (Hate 10): 00:27-03:00 was the bad 1.01 rule, and 03:01-05:35 ~35 claimed kills with none (~4 % by luck alone). Checked: saves fresh, key_counts reads them, loot still picks (a set item 05:30), the 05:15 fight frames show a real kill (bodies + gold on his platform). Most kills are inferred (last read 0.49-0.82, then gone 3 sweeps); an empty bar is rarely seen. If it continues: Blizzards at his last-seen spot before calling it, or a gold-pile check at his platform after the fight.
+
 **2026-12-05 03:01: Summoner death rule settled at lost_dead 0.85.** 0.70 (orig): many "misses" (seen once at ~0.75, then minions to the 120 s clock). 1.01 (00:27-03:00): dead calls after full-life sightings, 26 of 35 fights picked nothing, 2 keys in 2.5 h vs 6 in the 4 h before: reverted to 0.85. Keys 03:00: Hate 10, Terror 10, Destruction 4.
 
 **2026-12-04 23:52: key plan progress.** Hate 2 -> 8 by 23:30 (Summoner ~2 keys/h); Terror 10, Destruction 4. Route fixes 21:04-21:20: give up only on 6 blocked clicks in a row; a wider look (400 px, last 3 views) before giving up at the end. Known issue: Lut Gholein's town map sometimes fixes her position on a look-alike view (23:45: '80 px from the waypoint' with none on screen) and bounces between two spots until 'wp not opened in 25 steps' (2 of ~45 runs, ~5 min each); a fix would be loop detection in townnav.walk_to_target (escape step / early fail).
