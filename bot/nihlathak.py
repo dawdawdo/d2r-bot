@@ -391,6 +391,8 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     if k is not None:  # the route only until the stairs' mark shows, then the mark (15:51: 5,300 px in 13 hops)
         parts, record = (parts[0][:k + 1], parts[1], parts[2]), None
     t0 = teach_replay(bot, folder, shots=_sub(shots, "leg0"), record=record, parts=parts, tag="nihlathak leg 0")
+    if k is not None and not t0["arrived"]:
+        bot.save_failure("nihlathak_leg0_lost")
     if k is not None or not (t0["arrived"] and take_stairs(bot, t0["aim"][0])):
         log.info("nihlathak: leg 0 %s: by the stairs' automap mark", f"to view {k} ({'at it' if t0['arrived'] else 'lost at ' + str(t0['last'])})"
                  if k is not None else "arrived but the stairs click failed" if t0["arrived"] else f"lost at view {t0['last']}")
@@ -409,6 +411,7 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
                       lost_max=4, finish_lost=True)
     clicks = t0["clicks"] + t1["clicks"]
     if not t1["arrived"]:  # no fight in the wrong place (the Summoner's 12-04 lesson)
+        bot.save_failure("nihlathak_leg1_lost")
         raise BotError(f"nihlathak: Halls of Vaught route lost (last matched view {t1['last']}, "
                        f"{t1['end_features']} features)")
     if not fight:

@@ -638,12 +638,17 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         # the last views didn't match within TEACH_SHIFT (12-04 21:16: at view 28 by dead reckoning, 0 features): a
         # wider look at the route's last views, and their click from wherever she is
         prev = orb_features(bot.capture.grab())
-        cands = []
+        cands, best = [], 0
         for m in range(max(0, n - 3), n):
             r = orb_shift(feats[route[m]["i"]], prev, max_shift=TEACH_FINISH_SHIFT, ratio=TEACH_AMBIGUOUS)
+            best = max(best, r[1] if r is not None else 0)
             if r is not None and r[1] >= TEACH_INLIERS:
                 cands.append((r[1], m, r[0]))
         if not cands:
+            log.info("%s: finish: the last views don't match (best %d features)", tag, best)
+            if finish_lost:  # monsters and spells in the way (12-05 16:21 by Nihlathak): look again in a moment
+                bot.sleep(0.6)
+                continue
             break
         nf, m, shift = max(cands, key=lambda c: c[0])
         if m == n - 1:
