@@ -1,5 +1,7 @@
 # Progress
 
+**2026-12-05 08:32: KEY GOALS MET, PLAN ON NMANDY.** Hate 12 at 06:12 (two keys right after the drought; ~11 h of Summoner since 20:21 for 2 -> 12), plan -> Countess; Terror 12 at 08:31 (20+ Countess runs 06:15-08:31: ~13 kills, 5 stairs-label fails, 1 chicken) -> nmandy (Smoked's NM Andariel, no goal: runs for good; 2 bad sessions -> LK fallback on Blizzaga). Destruction still 4 (Nihlathak not built).
+
 **2026-12-05 05:35: Hate key drought.** No Hate key since ~00:55 (Hate 10): 00:27-03:00 was the bad 1.01 rule, and 03:01-05:35 ~35 claimed kills with none (~4 % by luck alone). Checked: saves fresh, key_counts reads them, loot still picks (a set item 05:30), the 05:15 fight frames show a real kill (bodies + gold on his platform). Most kills are inferred (last read 0.49-0.82, then gone 3 sweeps); an empty bar is rarely seen. If it continues: Blizzards at his last-seen spot before calling it, or a gold-pile check at his platform after the fight.
 
 **2026-12-05 03:01: Summoner death rule settled at lost_dead 0.85.** 0.70 (orig): many "misses" (seen once at ~0.75, then minions to the 120 s clock). 1.01 (00:27-03:00): dead calls after full-life sightings, 26 of 35 fights picked nothing, 2 keys in 2.5 h vs 6 in the 4 h before: reverted to 0.85. Keys 03:00: Hate 10, Terror 10, Destruction 4.
