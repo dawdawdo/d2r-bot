@@ -66,6 +66,13 @@ class Nihlathak(Task):
         cast_warcries(bot)
         cast_buffs(bot)
         bot.cries_at = time.time()
-        res = run(bot, limit=ncfg.get("fight_s", 45))
+        safety = self.cfg["safety"]
+        saved = dict(safety)
+        safety.update(ncfg.get("safety", {}))  # the route too: 12-05 16:42 she reached him at 65 % (potions at 60)
+        try:
+            res = run(bot, limit=ncfg.get("fight_s", 45))
+        finally:
+            safety.clear()
+            safety.update(saved)
         log.info("nihlathak: %s", res)
         return {"nihlathak": res["nihlathak"], "picked": res["picked"], "cleared": res.get("cleared", False)}

@@ -139,6 +139,8 @@ nihlathak:             # Nihlathak (bot/tasks/nihlathak.py, bot/nihlathak.py), B
   timeout_s: 300       # waypoint -> stairs -> his spot (~75 s) -> fight (<= fight_s) -> loot
   fight_s: 45          # Stephen's 12-05 kill took ~3 s of Blizzards; the probes' ~5-10 s
   players: 1
+  safety:              # the whole run: arrive at his room near full life (12-05 16:42: at 65 %, chicken 5 s later)
+    potion_hp_pct: 80
   fight_safety:        # during the fight only: Corpse Explosion under his curse took her 73 -> 5 % in ~1 s (12-05 15:42)
     potion_hp_pct: 85
     chicken_hp_pct: 60
