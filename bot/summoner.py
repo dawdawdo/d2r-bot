@@ -690,9 +690,9 @@ class TeachFight(SummonerFight):
     empty_done = 3
     too_close = 0         # never hop away from him: on his platform he's always near, and 12-04 17:30 one hop away from
     minion_too_close = 0  # him (seen at 64 %) lost him for the rest of the 120 s
-    lost_dead = 1.01      # seen at all, then gone for 3 sweeps while she stands on his platform: dead (12-05 00:11: seen
-                          # at 76 % on arrival, then 70 s of minions until the 120 s clock; 6 Hate keys in 64 runs = about
-                          # one per kill at 8.6 %, so most "misses" were kills seen too briefly)
+    lost_dead = 0.85      # seen hurt below this, then gone for 3 sweeps while she stands on his platform: dead (12-05
+                          # 00:11: seen at 76 %, then 70 s of minions to the clock). 1.01 (00:27-03:00) called him dead
+                          # after sightings at full life and left: 26 of 35 fights picked nothing, 2 keys in 2.5 h
 
     def __init__(self, bot, aim, say=log.info) -> None:
         super().__init__(bot, Navigator(bot), say)
