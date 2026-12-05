@@ -135,6 +135,14 @@ summoner:              # The Summoner (bot/tasks/summoner.py, bot/summoner.py te
   fight_s: 120
   players: 1           # key chance 8.6 % per kill at players 1 (11.6 % at 3); Stephen: players 1
 
+nihlathak:             # Nihlathak (bot/tasks/nihlathak.py, bot/nihlathak.py), Blizzaga: Keys of Destruction
+  timeout_s: 300       # waypoint -> stairs -> his spot (~75 s) -> fight (<= fight_s) -> loot
+  fight_s: 45          # Stephen's 12-05 kill took ~3 s of Blizzards; the probes' ~5-10 s
+  players: 1
+  fight_safety:        # during the fight only: Corpse Explosion under his curse took her 73 -> 5 % in ~1 s (12-05 15:42)
+    potion_hp_pct: 85
+    chicken_hp_pct: 60
+
 nmandy:                # Nightmare Andariel with Smoked (bot/tasks/andariel.py AndarielNM, bot/andy.py HammerFight)
   character: Smoked    # Stephen 12-03: SoJ odds 1 in ~3,200 kills at ~294 % MF vs Blizzaga's Hell ~6,000
   timeout_s: 480      # from the waypoint: the Catacombs 2 stairs sometimes take ~3 min (label hunting), and 360
@@ -245,7 +253,7 @@ ui:
   wp_catacombs_2: [190, 506]   # Act I tab, 9th (last) entry: Catacombs Level 2 (Andariel); pitch 48 like wp_durance_2
   wp_tab_act5: [360, 90]       # act tabs 68 px apart (Act I 88 ... Act IV 292)
   wp_worldstone_2: [190, 506]  # Act V tab, 9th (last) entry: Worldstone Keep Level 2 (Baal), as wp_catacombs_2
-  wp_halls_of_pain: [190, 314]  # Act V tab, 5th entry (pitch 48 from the 9th at 506; Black Marsh's row on Act I): Nihlathak
+  wp_halls_of_pain: [190, 362]  # Act V tab, 6th entry (Harrogath, Frigid Highlands, Arreat Plateau, Crystalline Passage, Glacial Trail, Halls of Pain; 12-05 recording: [190, 314] opened Glacial Trail)
   wp_town: [240, 128]          # first entry of a tab = its town (Kurast Docks, Pandemonium Fortress)
   wp_durance_2: [240, 508]     # Act III tab, last entry: Durance of Hate Level 2
   exit_game: [165, 430]        # main menu "Exit Diablo II"

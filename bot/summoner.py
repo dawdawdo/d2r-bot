@@ -539,16 +539,19 @@ def still_views(route: list[dict], feats: dict) -> list[bool]:
     return out
 
 
-def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, record: Path | None = None) -> dict:
+def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, record: Path | None = None,
+                 parts: tuple | None = None, tag: str = "summoner teach") -> dict:
     """The recorded teleports from the Arcane Sanctuary waypoint to the Summoner's platform. The map is the same every
     game (offline: the seed stays with the character), so a click made from where the route stood lands where it
     landed. Before each click: which of the route's next views ours matches best (and how far it's shifted) says where
     she is on it; she makes the click that followed that view, plus the shift. So a landing a step ahead or behind
     (12-04 16:58: the reference's own detour at clicks 10-11 put her one step ahead) is picked up, clicks that didn't
     move the recorder are skipped, and one that doesn't move her (hit while casting) is made again.
-    {"steps", "clicks", "retries", "arrived", "aim": the casts at the Summoner, shifted the same way}."""
+    {"steps", "clicks", "retries", "arrived", "aim": the casts at the Summoner, shifted the same way}.
+    `parts`: (route, casts, features) when the caller cut them itself (bot/nihlathak.py: one leg of a longer
+    recording); `tag` starts the log lines."""
     folder = folder or route_dir()
-    route, casts, feats = route_parts(folder)
+    route, casts, feats = parts if parts is not None else route_parts(folder)
     still = still_views(route, feats)
     n = len(route)
     tp = bot.cfg["hotkeys"]["skills"]["teleport"]
@@ -556,13 +559,14 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     frame = bot.capture.grab()
     prev = orb_features(frame)
     j, target, clicks, retries, stuck, lost, blocked = -1, -1, 0, 0, 0, 0, 0
+    recenter_blocked = False  # the last click was the hop back onto the route and it didn't move her
     arrived, shift, nf = False, np.zeros(2), 0
     while clicks < 2 * n + 10:
         bot.check()
         if lost >= TEACH_LOST or blocked >= TEACH_STAYED_MAX:
             # blind clicks walk her into packs: 12-04 17:51 four "no match" clicks on, every hop blocked by hits, a
             # chicken at 20 %
-            log.info("summoner teach: giving up (%d unmatched in a row, %d blocked clicks in a row)", lost, blocked)
+            log.info("%s: giving up (%d unmatched in a row, %d blocked clicks in a row)", tag, lost, blocked)
             break
         cands = []
         for m in range(max(0, j - 1), min(n, j + TEACH_AHEAD + 1)):
@@ -589,7 +593,14 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         st = route[nxt]
         x, y = st["click"][0] + shift[0], st["click"][1] + shift[1]
         off = not (20 <= x <= 1260 and 60 <= y <= CLICK_Y_MAX)
-        if j >= 0 and ((off and float(np.hypot(*shift)) > 15) or (stuck and float(np.hypot(*shift)) > TEACH_RECENTER)):
+        hud = not (20 <= x <= 1260) or y > CLICK_Y_MAX  # clamped there it lands on the HUD / the edge: no teleport
+        far = float(np.hypot(*shift)) > TEACH_RECENTER
+        recenter = j >= 0 and not recenter_blocked and (
+            (hud and float(np.hypot(*shift)) > 15) or (off and far) or (stuck and far))
+        # (off the top only when far: clamped to y 60 it still teleports, and a hop back of < 60 px barely moves the
+        # view, so it reads as blocked: 12-05 15:22 five in a row at the Halls of Vaught arrival. Never twice in a row
+        # after a blocked one: 15:14 a pack on her, the 96 px hop back made 6 times, each lost to hit recovery)
+        if recenter:
             # (also when the last click didn't move her and she's well off the route: 12-04 18:37, 154 px off at view
             # 17, the shifted click was blocked 8 times)
             # the shifted click is off the clickable ground (12-04 17:44: y 651 clamped to 630, the HUD's edge, took
@@ -609,8 +620,9 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         stuck = stuck + 1 if stayed and nxt == target else (1 if stayed else 0)
         retries += stayed
         blocked = blocked + 1 if stayed else 0
+        recenter_blocked = recenter and stayed
         target = nxt
-        log.info("summoner teach: %s, shift (%.0f, %.0f) -> click %s %s at (%d, %d); moved %s%s", how, shift[0],
+        log.info("%s: %s, shift (%.0f, %.0f) -> click %s %s at (%d, %d); moved %s%s", tag, how, shift[0],
                  shift[1], st["i"], st["click"], x, y, "?" if mv is None else f"({mv[0][0]:.0f}, {mv[0][1]:.0f}) "
                  f"{mv[1]}", " - STAYED" if stayed else "")
         if shots is not None and isinstance(st["i"], int):
@@ -632,12 +644,12 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         nf, m, shift = max(cands, key=lambda c: c[0])
         if m == n - 1:
             arrived = nf >= TEACH_ARRIVED
-            log.info("summoner teach: finish: at the last view (%d features, shift (%.0f, %.0f))", nf, *shift)
+            log.info("%s: finish: at the last view (%d features, shift (%.0f, %.0f))", tag, nf, *shift)
             break
         st = route[m + 1]
         x = int(np.clip(st["click"][0] + shift[0], 20, 1260))
         y = int(np.clip(st["click"][1] + shift[1], 60, CLICK_Y_MAX))
-        log.info("summoner teach: finish: at view %d (%d features), shift (%.0f, %.0f) -> click %d at (%d, %d)", m, nf,
+        log.info("%s: finish: at view %d (%d features), shift (%.0f, %.0f) -> click %d at (%d, %d)", tag, m, nf,
                  shift[0], shift[1], st["i"], x, y)
         bot.press(tp)
         bot.click(x, y, "right", hover=0)
@@ -646,7 +658,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     end = shift if arrived else np.zeros(2)
     aim = [(int(np.clip(c["click"][0] + end[0], 40, 1240)), int(np.clip(c["click"][1] + end[1], 60, CLICK_Y_MAX)))
            for c in casts]
-    log.info("summoner teach: %d clicks for the route's %d (%d stayed); %s", clicks, n, retries,
+    log.info("%s: %d clicks for the route's %d (%d stayed); %s", tag, clicks, n, retries,
              f"at its last view ({nf} features, shift {end.round().tolist()})" if arrived
              else f"NOT at its last view (last matched {j}, {nf} features)")
     if arrived and record is not None:

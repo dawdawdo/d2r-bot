@@ -1,0 +1,232 @@
+{
+ "steps": [
+  {
+   "i": 0,
+   "t": 0.0,
+   "button": "right",
+   "click": [
+    147,
+    522
+   ],
+   "view": "views/000.jpg"
+  },
+  {
+   "i": 1,
+   "t": 1.0,
+   "button": "right",
+   "click": [
+    147,
+    502
+   ],
+   "view": "views/001.jpg"
+  },
+  {
+   "i": 2,
+   "t": 2.0,
+   "button": "right",
+   "click": [
+    838,
+    554
+   ],
+   "view": "views/002.jpg"
+  },
+  {
+   "i": 3,
+   "t": 3.0,
+   "button": "right",
+   "click": [
+    945,
+    585
+   ],
+   "view": "views/003.jpg"
+  },
+  {
+   "i": 4,
+   "t": 4.0,
+   "button": "right",
+   "click": [
+    1079,
+    473
+   ],
+   "view": "views/004.jpg"
+  },
+  {
+   "i": 5,
+   "t": 5.0,
+   "button": "right",
+   "click": [
+    1116,
+    394
+   ],
+   "view": "views/005.jpg"
+  },
+  {
+   "i": 6,
+   "t": 6.0,
+   "button": "right",
+   "click": [
+    1099,
+    399
+   ],
+   "view": "views/006.jpg"
+  },
+  {
+   "i": 7,
+   "t": 7.0,
+   "button": "right",
+   "click": [
+    1079,
+    313
+   ],
+   "view": "views/007.jpg"
+  },
+  {
+   "i": 8,
+   "t": 8.0,
+   "button": "right",
+   "click": [
+    996,
+    207
+   ],
+   "view": "views/008.jpg"
+  },
+  {
+   "i": 9,
+   "t": 9.0,
+   "button": "right",
+   "click": [
+    996,
+    227
+   ],
+   "view": "views/009.jpg"
+  },
+  {
+   "i": 10,
+   "t": 10.0,
+   "button": "right",
+   "click": [
+    1125,
+    510
+   ],
+   "view": "views/010.jpg"
+  },
+  {
+   "i": 11,
+   "t": 11.0,
+   "button": "right",
+   "click": [
+    1069,
+    577
+   ],
+   "view": "views/011.jpg"
+  },
+  {
+   "i": 12,
+   "t": 12.0,
+   "button": "right",
+   "click": [
+    953,
+    531
+   ],
+   "view": "views/012.jpg"
+  },
+  {
+   "i": 13,
+   "t": 13.0,
+   "button": "right",
+   "click": [
+    1013,
+    122
+   ],
+   "view": "views/013.jpg"
+  },
+  {
+   "i": 14,
+   "t": 14.0,
+   "button": "right",
+   "click": [
+    975,
+    142
+   ],
+   "view": "views/014.jpg"
+  },
+  {
+   "i": 15,
+   "t": 15.0,
+   "button": "right",
+   "click": [
+    940,
+    187
+   ],
+   "view": "views/015.jpg"
+  },
+  {
+   "i": 16,
+   "t": 16.0,
+   "button": "right",
+   "click": [
+    931,
+    157
+   ],
+   "view": "views/016.jpg"
+  },
+  {
+   "i": 17,
+   "t": 17.0,
+   "button": "right",
+   "click": [
+    994,
+    547
+   ],
+   "view": "views/017.jpg"
+  },
+  {
+   "i": 18,
+   "t": 18.0,
+   "button": "right",
+   "click": [
+    915,
+    496
+   ],
+   "view": "views/018.jpg"
+  },
+  {
+   "i": 19,
+   "t": 19.0,
+   "button": "right",
+   "click": [
+    879,
+    478
+   ],
+   "view": "views/019.jpg"
+  },
+  {
+   "i": 20,
+   "t": 20.0,
+   "button": "right",
+   "click": [
+    1042,
+    147
+   ],
+   "view": "views/020.jpg"
+  },
+  {
+   "i": 21,
+   "t": 21.0,
+   "button": "right",
+   "click": [
+    1028,
+    295
+   ],
+   "view": "views/021.jpg"
+  }
+ ],
+ "aim": [
+  [
+   564,
+   250
+  ]
+ ],
+ "from": "nihlathak_route",
+ "made": "2026-12-05 15:07"
+}

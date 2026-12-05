@@ -63,6 +63,8 @@ CATALOG = [
      "about": "Forgotten Tower, Tower Cellar 5: Terror keys and runes. Needs Cold Rupture in Blizzaga's inventory. Fight in progress."},
     {"name": "summoner", "title": "The Summoner",
      "about": "Arcane Sanctuary: Hate keys. Blizzaga follows Stephen's recorded route to his platform. About 2 min a run."},
+    {"name": "nihlathak", "title": "Nihlathak",
+     "about": "Halls of Vaught: Destruction keys. Stephen's route to the stairs (then their automap mark), his route to Nihlathak. About 2 min a run."},
     {"name": "baal", "title": "Baal",
      "about": "Worldstone Keep, five waves at the throne, then Baal. Worusk's End (statue), anything. Route in progress."},
 ]
@@ -78,9 +80,10 @@ def _classes() -> dict:
     from .baal import Baal
     from .countess import Countess
     from .summoner import Summoner
+    from .nihlathak import Nihlathak
 
     return {c.name: c for c in (LowerKurast, Mephisto, AncientTunnels, Pit, Andariel, AndarielNM, Countess, Summoner,
-                                Baal)}
+                                Nihlathak, Baal)}
 
 
 def catalog(cfg: dict) -> list[dict]:

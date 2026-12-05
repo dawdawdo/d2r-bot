@@ -562,6 +562,9 @@ def main() -> int:
                         row.update(result="miss", error="Andariel not killed")  # 155 "ok" runs as kills; 108 were)
                     if stats.get("countess") == 0:
                         row.update(result="miss", error="the Countess not killed")
+                    if stats.get("nihlathak") == 0:
+                        row.update(result="miss", error="Nihlathak's death not seen" + (
+                            " (his spot was empty)" if stats.get("cleared") else ""))
                     if stats.get("summoner") == 0:  # an empty platform after the fight: he likely died unseen
                         row.update(result="miss", error="the Summoner's death not seen" + (
                             " (his platform was empty)" if stats.get("cleared") else ""))

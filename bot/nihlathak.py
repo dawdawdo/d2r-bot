@@ -1,0 +1,426 @@
+"""Nihlathak (Act 5 Hell, Halls of Vaught): Keys of Destruction. Blizzaga.
+
+Halls of Pain waypoint -> Stephen's recorded teleports to the stairs (leg 0) -> a left click on the stairs -> the Halls
+of Vaught -> his teleports to Nihlathak's spot (leg 1) -> the fight (NihlathakFight: the Andariel loop, his bar =
+templates/name_nihlathak.png, cut from Stephen's view 93) -> loot. Each leg is replayed the Summoner's way
+(bot/summoner.teach_replay: the map is the same every game offline, so a click made from where the recording stood
+lands where it landed; our view vs his says how far she is from that spot).
+
+Stephen's 12-05 recording: maps/blizzaga_hell/nihlathak_route (legs.json cuts it into legs). Her own runs replace it leg
+by leg: maps/blizzaga_hell/nihlathak_route_bot/leg0, leg1 (summoner.save_route; leg 0's "aim" is the stairs point, leg
+1's her casts at Nihlathak).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from .andy import AndyFight
+from .config import ROOT
+from .nav import CENTER
+from .controller import BotError
+from .summoner import TeachFight, orb_features, orb_shift, route_parts, teach_replay
+
+log = logging.getLogger(__name__)
+
+ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "nihlathak_route"
+BOT_ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "nihlathak_route_bot"  # her runs along his (automap up, 12-05 15:04)
+STAIRS_WAIT = 5.0   # s per click for the area to change (the click walks to the stairs first)
+STAIRS_GONE = 25    # ORB features still matching the view from before the click: fewer = another area
+STAIRS_TRIES = [(0, 0), (0, -20), (-25, 0), (25, 0), (0, 20)]  # screen px around the stairs point
+
+
+def stephen_parts(leg: int, folder: Path = ROUTE_DIR) -> tuple[list[dict], list[dict], dict]:
+    """teach_replay's (route, casts, features) for one leg of Stephen's recording, cut by legs.json. Leg 0's "casts" is
+    the stairs click; leg 1's are his casts at Nihlathak."""
+    spec = json.loads((folder / "legs.json").read_text())
+    by = {st["i"]: st for st in json.loads((folder / "route.json").read_text())["steps"]}
+    patch = spec.get("patch", {})
+    steps = [dict(by[i], **patch.get(str(i), {})) for i in spec[f"leg{leg}"]]
+    casts = [by[spec["stairs"]]] if leg == 0 else [by[i] for i in spec["aim"]]
+    feats = {st["i"]: orb_features(cv2.imread(str(folder / st["view"]))) for st in steps}
+    return steps, casts, feats
+
+
+def leg_parts(leg: int) -> tuple[Path, tuple, Path | None]:
+    """(folder, parts, record): her own run of this leg when there is one (her frames match hers far better: no
+    automap overlay, the same HUD), else Stephen's, plus where a run of his that arrives saves itself."""
+    mine = BOT_ROUTE_DIR / f"leg{leg}"
+    if (mine / "route.json").exists():
+        return mine, route_parts(mine), None
+    return ROUTE_DIR, stephen_parts(leg), mine
+
+
+def ready() -> bool:
+    return (BOT_ROUTE_DIR / "leg1" / "route.json").exists() or (ROUTE_DIR / "legs.json").exists()
+
+
+def automap_on(bot, look: float = 1.2) -> None:
+    """Open the automap if it isn't up: her route's views all have its overlay (12-05: with it closed, the overlay
+    references matched nothing, masked or not). Proton draws the map late: look for its text for `look` s first.
+    (The overlay is drawn at map scale around her, so in the dark halls a shift read from it is ~1/8 of the floor's:
+    a correction is only right when she's nearly on the route. Map-off references of her own would fix that; Stephen's
+    views 20-27 are mostly overlay, so a map-off run along his route was lost there, 15:25.)"""
+    from .durance import map_text_open
+
+    t_end = bot.clock() + look
+    while not map_text_open(bot.capture.grab()):
+        if bot.clock() >= t_end:
+            bot.press("tab")
+            for _ in range(8):
+                bot.kill.sleep(0.25)
+                if map_text_open(bot.capture.grab()):
+                    log.info("nihlathak: automap opened")
+                    return
+            log.info("nihlathak: automap still not shown after Tab")
+            return
+        bot.kill.sleep(0.2)
+
+
+def take_stairs(bot, point: tuple[int, int], tries=None) -> bool:
+    """Left-click the stairs at `point` (a few points around it if she stays) until the area changes: a loading
+    screen, or a view that no longer matches the one from before the click (twice in a row)."""
+    from .nav import frame_lag
+
+    before = orb_features(bot.capture.grab())
+    for dx, dy in tries or STAIRS_TRIES:
+        x, y = int(point[0] + dx), int(point[1] + dy)
+        bot.input.move(x, y)
+        bot.kill.sleep(0.2 + frame_lag(bot))
+        bot.click(x, y)
+        t0, gone, loading = bot.clock(), 0, False
+        while bot.clock() - t0 < STAIRS_WAIT:
+            bot.kill.sleep(0.4)
+            if bot.observe() == "loading":
+                loading = True
+                continue
+            r = orb_shift(before, orb_features(bot.frame))
+            gone = gone + 1 if r is None or r[1] < STAIRS_GONE else 0
+            if loading or gone >= 2:
+                log.info("nihlathak: through the stairs (clicked (%d, %d); %s after %.1f s)", x, y,
+                         "loading screen" if loading else "the view changed", bot.clock() - t0)
+                return True
+        log.info("nihlathak: clicked the stairs at (%d, %d), still in the Halls of Pain", x, y)
+    return False
+
+
+# --- the stairs by their automap mark: when the replay loses its way in the second half of the Halls of Pain -------
+# The Halls of Vaught stairs show on the automap overlay as a purple mark, 17x9 px (her leg-0 views 7-19: it slides
+# toward her spot hop by hop). The overlay is aligned with the view: the mark's offset from her automap spot times
+# MARK_SCALE is the stairs' screen offset. Leg 0's lost runs (15:28, 15:36) all had it in view.
+MARK_C = (628, 337)   # automap px of her own spot (durance.EXIT_C)
+CENTER_X, CENTER_Y = CENTER
+MARK_SCALE = 9.4      # screen px per automap px (her leg-0 views: click offset x 1.17 / the mark's motion, median of 10;
+                      # every hop's direction matched the mark's, cos 0.87-1.0)
+MARK_NEAR = 520       # screen px: stop hopping and click (the click walks the rest). Read fresh from here: closer in, her
+                      # own automap marker covers the mark, and a dead-reckoned last hop put the click 400 px off (15:51)
+STAIRS_FROM_MARK = (-36, -72)  # screen px from the mark's point to where the stairs take a click (her leg-0 run: the
+                      # mark read at view 19, moved by clicks 20-21, vs the stairs click (564, 250) at view 21)
+MARK_HOP = 400        # screen px of travel per hop at most
+MARK_TURNS = [0, 40, -40, 80, -80]
+MARK_TRIES = [(0, 0), (0, -30), (-40, 0), (40, 0), (0, 30), (-40, -30), (40, -30)]  # around the mark's point
+
+
+def stairs_mark(frame: np.ndarray) -> np.ndarray | None:
+    """Automap offset (px) from her spot to the stairs' purple mark, or None. (durance.exit_marks' brightness and
+    wall-line tests are tuned for the cellars' tan map: this one has V ~120 and gray walls.)"""
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    m = ((hsv[..., 0] >= 130) & (hsv[..., 0] <= 168) & (hsv[..., 1] >= 60) & (hsv[..., 2] >= 90)).astype(np.uint8)
+    m[:150, 960:] = 0  # area / terror-zone text
+    m[590:] = 0        # HUD, belt
+    n, lab, st, cen = cv2.connectedComponentsWithStats(m)
+    best = None
+    for i in range(1, n):
+        x, y, w, h, a = st[i]
+        if not (12 <= w <= 20 and 6 <= h <= 12 and 60 <= a <= 130):
+            continue
+        px = hsv[y:y + h, x:x + w][lab[y:y + h, x:x + w] == i]
+        if np.median(px[:, 0]) < 136 or np.median(px[:, 2]) < 100:
+            continue
+        if best is None or a > best[0]:
+            best = (a, np.array(cen[i]) - np.array(MARK_C, float))
+    return None if best is None else best[1]
+
+
+STAIRS_VIEWS = 3        # the route's last views matched near the stairs (her leg 0 got there with 1,112 features)
+STAIRS_VIEW_SHIFT = 520.0  # screen px: as far off as the mark homing leaves her
+
+
+def stairs_by_views(bot, route: list[dict], feats: dict, aim: tuple[int, int], hops: int = 3) -> tuple[int, int] | None:
+    """Near the stairs: the route's last views say exactly where (15:58 the mark's reading at 387 px put the clicks in
+    the void beside them: at that range it's good to ~150 px). Her view vs the last one: the stairs click plus the
+    shift; vs one before it: that view's next click (a teleport) first."""
+    from .nav import TP_SETTLE, frame_lag
+    from .summoner import CLICK_Y_MAX, TEACH_AMBIGUOUS, TEACH_INLIERS
+
+    tp = bot.cfg["hotkeys"]["skills"]["teleport"]
+    n = len(route)
+    for _ in range(hops + 1):
+        cur = orb_features(bot.capture.grab())
+        cands = []
+        for m in range(max(0, n - STAIRS_VIEWS), n):
+            r = orb_shift(feats[route[m]["i"]], cur, max_shift=STAIRS_VIEW_SHIFT, ratio=TEACH_AMBIGUOUS)
+            if r is not None and r[1] >= TEACH_INLIERS:
+                cands.append((r[1], m, r[0]))
+        if not cands:
+            log.info("nihlathak: the stairs views don't match from here")
+            return None
+        nf, m, shift = max(cands, key=lambda c: c[0])
+        if m == n - 1:
+            x, y = aim[0] + shift[0], aim[1] + shift[1]
+            if 40 <= x <= 1240 and 60 <= y <= 600:
+                log.info("nihlathak: at the stairs view (%d features, shift (%.0f, %.0f)): stairs at (%d, %d)", nf,
+                         shift[0], shift[1], x, y)
+                return int(x), int(y)
+            log.info("nihlathak: stairs view matched but its click (%d, %d) is off screen", x, y)
+            return None
+        st = route[m + 1]
+        x = int(np.clip(st["click"][0] + shift[0], 20, 1260))
+        y = int(np.clip(st["click"][1] + shift[1], 60, CLICK_Y_MAX))
+        log.info("nihlathak: stairs views: at view %d (%d features) -> its next click at (%d, %d)", m, nf, x, y)
+        bot.press(tp)
+        bot.click(x, y, "right", hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)
+    return None
+
+
+def mark_from(folder: Path, route: list[dict]) -> int | None:
+    """Index of the route's first view with the stairs' mark in it (her leg 0: view 7), or None."""
+    for k, st in enumerate(route):
+        if stairs_mark(cv2.imread(str(folder / st["view"]))) is not None:
+            return k
+    return None
+
+
+def to_stairs_by_mark(bot, hops: int = 16) -> tuple[int, int] | None:
+    """Teleport toward the stairs' mark until it's within MARK_NEAR; their screen point, or None (no mark in view).
+    Close in, her own automap marker covers it: the last reading, moved by the hop, stands in."""
+    from .nav import TP_SETTLE, frame_lag, in_play
+
+    tp = bot.cfg["hotkeys"]["skills"]["teleport"]
+    last, turn = None, 0
+    for _ in range(hops):
+        bot.check()
+        f = bot.capture.grab()
+        off = stairs_mark(f)
+        fresh = off is not None
+        if fresh:
+            last = off * MARK_SCALE
+        elif last is None or float(np.hypot(*last)) > 2 * MARK_NEAR:
+            log.info("nihlathak: no stairs mark in view")
+            return None
+        d = float(np.hypot(*last))
+        sx, sy = CENTER_X + last[0] + STAIRS_FROM_MARK[0], CENTER_Y + last[1] + STAIRS_FROM_MARK[1]
+        if d <= MARK_NEAR and 40 <= sx <= 1240 and 60 <= sy <= 600:
+            p = (int(sx), int(sy))
+            log.info("nihlathak: stairs mark %.0f px off (%s): stairs at %s", d, "read" if fresh else "dead reckoned", p)
+            return p
+        a = np.radians(MARK_TURNS[turn % len(MARK_TURNS)])
+        u = last / d
+        u = np.array([u[0] * np.cos(a) - u[1] * np.sin(a), u[0] * np.sin(a) + u[1] * np.cos(a)])
+        dx, dy = in_play(*(u * min(max(d - MARK_NEAR * 0.7, 120), MARK_HOP) / 1.17))
+        before = orb_features(f)
+        bot.press(tp)
+        bot.click(int(CENTER_X + dx), int(CENTER_Y + dy), "right", hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)
+        mv = orb_shift(before, orb_features(bot.capture.grab()))
+        stayed = mv is not None and mv[1] >= 100 and float(np.hypot(*mv[0])) < 15
+        turn = turn + 1 if stayed else 0
+        last = last - np.array([dx, dy]) * 1.17 if not stayed else last
+        log.info("nihlathak: toward the stairs mark (%.0f px off): hop (%.0f, %.0f)%s", d, dx, dy,
+                 " - STAYED" if stayed else "")
+    return None
+
+
+NIH_LIMIT = 45.0      # s of fight (Stephen's 12-05 kill took ~3 s of Blizzards from the same spot)
+NIH_LOOK = [(0, 0), (0, -35), (-30, -10), (30, -10), (0, 25), (-45, -45), (45, -45)]  # hover offsets around his spot
+NIH_DEAD_LIFE = 0.85  # his bar seen at or below this, then not found NIH_GONE looks in a row: dead
+NIH_GONE = 4
+NIH_WIDE_EVERY = 6    # looks in a row without him: one full sweep (the rings) to find him again
+NIH_QUIET = 3         # full looks in a row with no name bar at all around his spot ...
+NIH_QUIET_CASTS = 8   # ... after at least this many casts there: the fight is over
+FIGHT_SAFETY = {"potion_hp_pct": 85, "chicken_hp_pct": 60}  # during the fight only (config nihlathak.fight_safety):
+# Corpse Explosion under his curse took her 73 -> 5 % in about a second (12-05 15:42); the route keeps the usual ones
+
+
+class NihlathakFight(TeachFight):
+    bars = 0  # name bars (anyone's) seen during the last look
+    """Cast at him without pause, Blizzard on cooldown and Glacial Spike between, from where Stephen fought (~260 px
+    away). The cursor sits on the cast point, so the frame after each cast shows whose bar is there; a few points
+    around it are hovered when it isn't his, and the full sweep only after NIH_WIDE_EVERY such looks (12-05 15:09 probe:
+    the Summoner's loop swept rings for 10 s without casting, his pack closed in, and something, Corpse Explosion on
+    the bodies beside her by the look of it, took her 100 -> 44 % in 2 s). No keep-away hops: 15:17 she arrived at
+    61 % from the packs on the way, hopped off at once, and every hop after moved his spot on screen by a guess: 45 s
+    of Blizzards that never found him. Killing him fast is the safety; the chicken is the backstop."""
+
+    def is_boss(self, frame, nb: dict) -> bool:
+        from .vision.namebar import is_named
+
+        return is_named(frame, "nihlathak")
+
+    def _points(self):  # the full sweep: where Stephen cast, around where he was last seen, the Andariel rings
+        yield from self.aim
+        self.wide = False
+        yield from AndyFight._points(self)
+
+    def _look(self, tx: float, ty: float, extra=(), first_only: bool = False) -> tuple[int, int, float] | None:
+        """His bar at (tx, ty) (where the cursor is after a cast there), a few points around it, then `extra`."""
+        from .vision.namebar import name_bar
+
+        bot = self.bot
+        pts = [(tx + dx, ty + dy) for dx, dy in NIH_LOOK] + list(extra)
+        if first_only:
+            pts = pts[:1]
+        for k, (x, y) in enumerate(pts):
+            x, y = int(np.clip(x, 40, 1240)), int(np.clip(y, 60, 600))
+            if k:
+                bot.input.move(x, y)
+                bot.kill.sleep(0.05)
+            f = bot.capture.grab()
+            nb = name_bar(f)
+            if nb is not None:
+                self.bars += 1
+                if self.is_boss(f, nb):
+                    return x, y, nb["life"]
+        return None
+
+    def kill(self, limit: float = NIH_LIMIT) -> bool:
+        from .andy import BLIZZARD_CD
+        from .nav import CENTER
+
+        bot, sk = self.bot, self.sk
+        t0 = snap_at = time.time()
+        # where Stephen cast (the median: his first casts were at the Ice Spawns in front of him)
+        tx, ty = (float(np.median([a[0] for a in self.aim])), float(np.median([a[1] for a in self.aim]))) \
+            if self.aim else CENTER
+        spread = []  # his cast points, ~25 px apart: looked at while he hasn't been seen
+        for a in self.aim:
+            if all(abs(a[0] - b[0]) + abs(a[1] - b[1]) > 25 for b in spread):
+                spread.append(a)
+        out = ROOT / "logs" / "nihlathak" / "fights" / time.strftime("%m%d-%H%M%S")
+        out.mkdir(parents=True, exist_ok=True)
+        misses, casts, seen, quiet = 0, 0, False, 0
+        self.her_at = 0.0
+        self.last = (int(tx), int(ty))  # the loot goes to his spot even if his bar is never read (15:55: his Ice Spawns
+        # crowd him, every hover there read "Ice Spawn"; by 22 s the spot held only bodies, and the loot looked by her)
+        try:
+            while time.time() - t0 < limit:
+                bot.check()
+                if time.time() - snap_at > 3:
+                    cv2.imwrite(str(out / f"{time.time() - t0:04.1f}_hp{bot.hp or 0:.0f}.jpg"),
+                                cv2.resize(bot.capture.grab(), None, fx=0.5, fy=0.5))
+                    snap_at = time.time()
+                # cast first: Blizzard on him when it's ready, else Glacial Spike, every other one halfway to her
+                # (his Ice Spawns rush her: 15:42 they were on her 4 s in, 93 -> 73 -> 5 %; the spike freezes them)
+                at_him = True
+                if time.time() - self.blizz_at >= BLIZZARD_CD:
+                    bot.press(sk["blizzard"])
+                    self.blizz_at = time.time()
+                    cx, cy = tx, ty
+                else:
+                    bot.press(sk["glacial_spike"])
+                    at_him = casts % 2 == 0
+                    cx, cy = (tx, ty) if at_him else (0.5 * (tx + CENTER[0]), 0.5 * (ty + CENTER[1]))
+                bot.click(int(cx), int(cy), "right", hover=0)
+                casts += 1
+                bot.sleep(0.3)
+                # then whose bar is under the cursor (free after a cast at him); the points around him only every
+                # third cast or after a miss (each look costs ~0.15 s a point: 15:42 she cast half as often as Stephen)
+                hit = self._look(tx, ty, (), first_only=True) if at_him else None
+                if hit is None and (misses or casts % 3 == 0 or not seen):
+                    self.bars = 0
+                    hit = self._look(tx, ty, () if seen else spread)
+                    if hit is None:
+                        misses += 1
+                        quiet = quiet + 1 if self.bars == 0 else 0
+                        if quiet >= NIH_QUIET and casts >= NIH_QUIET_CASTS:
+                            # no monster at all under any point around his spot: him and his pack dead (or gone)
+                            self.cleared = True
+                            self.say(f"nihlathak: nothing alive around his spot for {quiet} looks ({casts} casts)"
+                                     f"{'' if seen else ', his bar never read'}: the fight is over")
+                            return False
+                if hit is None and misses and misses % NIH_WIDE_EVERY == 0:
+                    f = self.find()  # the full sweep
+                    hit = (f[0][0], f[0][1], f[1]) if f is not None and f[2] else None
+                    self.say(f"nihlathak: full sweep -> {hit}")
+                    if hit is None:
+                        misses += 1  # (not counted twice for the same sweep number)
+                if hit is not None:
+                    tx, ty, life = hit
+                    self.last, self.life, self.her_at, seen, misses = (tx, ty), life, time.time(), True, 0
+                    if life <= 0.0:
+                        self.seen_dead = True
+                        self.say("nihlathak: his bar is empty: dead")
+                        return True
+                elif misses:
+                    if seen and self.life <= NIH_DEAD_LIFE and misses >= NIH_GONE:
+                        self.seen_dead = True
+                        self.say(f"nihlathak: his bar last read {self.life:.2f}, gone for {misses} looks: dead")
+                        return True
+                    if not seen and misses >= 3 * NIH_WIDE_EVERY:
+                        self.say(f"nihlathak: never seen in {time.time() - t0:.0f} s")
+                        return False
+                if casts % 6 == 0:
+                    self.say(f"nihlathak: cast {casts}: his life {self.life:.2f} (seen {time.time() - self.her_at:.0f} s "
+                             f"ago), HP {bot.hp} MP {bot.mp}")
+        finally:
+            bot.press(sk["teleport"])
+            bot.input.move(1270, 590)
+        return False
+
+
+def _sub(shots: Path | None, name: str) -> Path | None:
+    if shots is None:
+        return None
+    (shots / name).mkdir(parents=True, exist_ok=True)
+    return shots / name
+
+
+def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = True) -> dict:
+    """At the Halls of Pain waypoint: leg 0, the stairs, leg 1, the fight, the loot.
+    {"nihlathak": 0/1, "cleared", "picked", "clicks"}"""
+    automap_on(bot)
+    folder, parts, record = leg_parts(0)
+    full = parts
+    k = mark_from(folder, parts[0])
+    if k is not None:  # the route only until the stairs' mark shows, then the mark (15:51: 5,300 px in 13 hops)
+        parts, record = (parts[0][:k + 1], parts[1], parts[2]), None
+    t0 = teach_replay(bot, folder, shots=_sub(shots, "leg0"), record=record, parts=parts, tag="nihlathak leg 0")
+    if k is not None or not (t0["arrived"] and take_stairs(bot, t0["aim"][0])):
+        log.info("nihlathak: leg 0 %s: by the stairs' automap mark", f"to view {k} ({'at it' if t0['arrived'] else 'lost at ' + str(t0['last'])})"
+                 if k is not None else "arrived but the stairs click failed" if t0["arrived"] else f"lost at view {t0['last']}")
+        p = to_stairs_by_mark(bot)
+        q = stairs_by_views(bot, full[0], full[2], tuple(full[1][0]["click"])) if p is not None else None
+        if q is not None and take_stairs(bot, q):
+            p = q
+        elif p is None or not take_stairs(bot, p, MARK_TRIES):
+            bot.save_failure("nihlathak_stairs")
+            raise BotError(f"nihlathak: no way to the Halls of Vaught stairs (route last matched view {t0['last']}, "
+                           f"{t0['end_features']} features; mark {'not ' if p is None else ''}reached)")
+    bot.sleep(0.5)  # the first click of leg 1 is made from the arrival spot, unshifted: let the view settle
+    automap_on(bot, look=0.6)
+    folder, parts, record = leg_parts(1)
+    t1 = teach_replay(bot, folder, shots=_sub(shots, "leg1"), record=record, parts=parts, tag="nihlathak leg 1")
+    clicks = t0["clicks"] + t1["clicks"]
+    if not t1["arrived"]:  # no fight in the wrong place (the Summoner's 12-04 lesson)
+        raise BotError(f"nihlathak: Halls of Vaught route lost (last matched view {t1['last']}, "
+                       f"{t1['end_features']} features)")
+    if not fight:
+        return {"nihlathak": 0, "cleared": False, "picked": [], "clicks": clicks}
+    f = NihlathakFight(bot, t1["aim"])
+    safety = bot.cfg["safety"]
+    saved = dict(safety)
+    safety.update(bot.cfg.get("nihlathak", {}).get("fight_safety", FIGHT_SAFETY))
+    try:
+        dead = f.kill(limit=limit)
+    finally:
+        safety.clear()
+        safety.update(saved)
+    log.info("Nihlathak %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
+    picked = f.loot()
+    return {"nihlathak": int(dead), "cleared": f.cleared, "picked": picked, "clicks": clicks}
