@@ -426,6 +426,70 @@ class NihlathakFight(TeachFight):
         return False
 
 
+LURE_S = 9.0        # s of Blizzards at the room's mouth after hopping back out
+LURE_HURT = 70      # % life: one more hop back during the lure
+LURE_MOUTH = 0.55   # Blizzard this far along her way back into the room (Glacial Spike at 0.35)
+
+
+def lure(bot, parts: tuple, aim: list, end_shift) -> list:
+    """Pull his pack away before the fight: hop straight back out the way the route came in, Blizzard the room's mouth
+    while they chase her (out of his Corpse Explosion's reach: he stays by his throne), then hop back in and re-place
+    his spot from the route's last view. 12-05 16:25-16:45: from the arrival spot ~260 px from him, four of six fights
+    ended in chickens 3-5 s in (his Whip-buffed Ice Spawns on her, Corpse Explosion bursts, his curse). Returns the aim
+    points for the fight (the old ones if she can't get back out or in)."""
+    from .andy import BLIZZARD_CD
+    from .nav import TP_SETTLE, frame_lag, in_play
+
+    route, _casts, feats = parts
+    sk = bot.cfg["hotkeys"]["skills"]
+    v = np.array(route[-1]["click"], float) - np.array([CENTER_X, CENTER_Y], float)  # her way into the room (screen)
+
+    def hop(dx: float, dy: float) -> bool:
+        before = orb_features(bot.capture.grab())
+        dx, dy = in_play(dx, dy)
+        bot.press(sk["teleport"])
+        bot.kill.sleep(0.1)
+        bot.click(int(CENTER_X + dx), int(CENTER_Y + dy), "right", hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.2)
+        mv = orb_shift(before, orb_features(bot.capture.grab()))
+        return not (mv is not None and mv[1] >= 100 and float(np.hypot(*mv[0])) < 15)
+
+    if not hop(*(-v)):
+        log.info("nihlathak: lure: the hop back out was blocked: fighting from here")
+        return aim
+    t0, blizz_at, casts, back = time.time(), 0.0, 0, 1.0
+    while time.time() - t0 < LURE_S:
+        bot.check()
+        if (bot.hp or 100) < LURE_HURT and back < 1.6:
+            log.info("nihlathak: lure: HP %.0f%%: one more hop back", bot.hp)
+            if hop(*(-0.6 * v)):
+                back += 0.6
+            continue
+        if time.time() - blizz_at >= BLIZZARD_CD:
+            bot.press(sk["blizzard"])
+            blizz_at, frac = time.time(), LURE_MOUTH * back
+        else:
+            bot.press(sk["glacial_spike"])
+            frac = 0.35 * back
+        bot.kill.sleep(0.1)
+        x, y = in_play(*(v * min(frac, 0.9)))
+        bot.click(int(CENTER_X + x), int(CENTER_Y + y), "right", hover=0)
+        casts += 1
+        bot.sleep(0.35)
+    log.info("nihlathak: lure: %d casts at the room's mouth (HP %.0f%%); back in", casts, bot.hp or 0)
+    for _ in range(int(round((back - 1.0) / 0.6))):
+        hop(*(0.6 * v))
+    hop(*v)
+    cur = orb_features(bot.capture.grab())
+    r = orb_shift(feats[route[-1]["i"]], cur, max_shift=400.0, ratio=0.6)
+    if r is None or r[1] < 50:
+        log.info("nihlathak: lure: back in, but the route's last view doesn't match (%s): the old aim", r and r[1])
+        return aim
+    d = r[0] - np.array(end_shift, float)
+    log.info("nihlathak: lure: back in, %d features, his spot moved (%.0f, %.0f)", r[1], d[0], d[1])
+    return [(int(np.clip(a[0] + d[0], 40, 1240)), int(np.clip(a[1] + d[1], 60, 600))) for a in aim]
+
+
 def _sub(shots: Path | None, name: str) -> Path | None:
     if shots is None:
         return None
@@ -465,11 +529,14 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
                        f"{t1['end_features']} features)")
     if not fight:
         return {"nihlathak": 0, "cleared": False, "picked": [], "clicks": clicks}
-    f = NihlathakFight(bot, t1["aim"])
     safety = bot.cfg["safety"]
     saved = dict(safety)
     safety.update(bot.cfg.get("nihlathak", {}).get("fight_safety", FIGHT_SAFETY))
+    aim = t1["aim"]
     try:  # the loot too: it goes to his spot, and a Nihlathak still alive explodes the bodies there (16:25)
+        if bot.cfg.get("nihlathak", {}).get("lure", True):
+            aim = lure(bot, parts, aim, t1["end_shift"])
+        f = NihlathakFight(bot, aim)
         dead = f.kill(limit=limit)
         log.info("Nihlathak %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
         picked = f.loot()
