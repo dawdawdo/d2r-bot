@@ -13,6 +13,12 @@ web page, or the remote hook. The supervisor only ever starts `python -m bot.run
 - Failure streaks / quick deaths (D2R won't start: an update or login prompt) back off 5 min, doubling to 1 h.
 - A bot whose status.json hasn't moved for HANG_S is killed; the next session's start recovers the game.
 
+A plan (`--plan "summoner:pk2=12 countess:pk1=12 nmandy" --fallback lk`, Stephen 2026-12-04: "run summoner and
+countess until you have 12 of each key, then run andariel. If that fails for any reason, fall back to LK"): steps in
+order, each run until its key goals are met (keys counted in the shared stash + the default character's save every
+PLAN_EVERY_S); a step whose sessions end badly PLAN_FAILS times in a row is skipped; with every step done or skipped,
+the fallback runs. `--start` or a task change from the site drops the plan.
+
 Remote hook (optional, `remote.url` in config.local.yaml): every REMOTE_EVERY_S, POST status JSON to the URL with
 `Authorization: Bearer <token>` (token in `remote.token_file`); the reply may carry {"desired": {...}} and/or
 {"command": "stop_now" | "stop_after_run"}. Outbound HTTPS only: nothing listens on GLaDOS.
@@ -48,6 +54,9 @@ BACKOFF_S = (300, 600, 1200, 2400, 3600)
 REMOTE_EVERY_S = 30
 MOUSE_QUIET_S = 600       # after a mouse trip: this long since the trip, and this long with no desktop input
 SESSION_RUNS = 150
+PLAN_EVERY_S = 120        # how often a plan re-counts the keys in the saves
+PLAN_FAILS = 2            # bad sessions in a row on one plan step: skip to the next
+KEY_NAMES = {"pk1": "Terror", "pk2": "Hate", "pk3": "Destruction"}
 DEFAULT = {"run": False, "tasks": "meph", "mode": "chests", "max_fail_streak": 4}
 
 
@@ -82,6 +91,57 @@ def tail_lines(path: Path, n: int) -> list[str]:
         return []
 
 
+def parse_plan(text: str, fallback: str | None = None) -> dict:
+    """ "summoner:pk2=12 countess:pk1=12 nmandy" -> {"steps": [{"tasks", "until": {code: n}}...], "fallback", "failed"}"""
+    steps = []
+    for part in text.split():
+        tasks, _, goals = part.partition(":")
+        until = {}
+        for g in filter(None, goals.split(",")):
+            code, _, n = g.partition("=")
+            until[code.strip()] = int(n)
+        steps.append({"tasks": tasks.strip(), "until": until})
+    if not steps:
+        raise ValueError("empty plan")
+    return {"steps": steps, "fallback": fallback, "failed": []}
+
+
+def key_counts(cfg: dict) -> dict | None:
+    """Uber keys (pk1-3) in the shared stash and the default character's save; None if a save can't be read now
+    (the bot may be writing it). Materials-tab stacks count their stack size (a 0 stack is a placeholder: 0)."""
+    from . import d2save
+
+    sd = Path(os.path.expandvars(cfg["paths"]["save_dir"]))
+    char = cfg["game"].get("default_character") or cfg["game"]["character"]
+    try:
+        t = d2save.tables()
+        items = [it for tab in d2save.read_d2i(sd / "ModernSharedStashSoftCoreV2.d2i", t) for it in tab.get("items") or []]
+        items += d2save.read_d2s(sd / f"{char}.d2s", t).get("items") or []
+    except Exception as e:  # noqa: BLE001
+        log.debug("plan: keys not read (%s)", e)
+        return None
+    out = {k: 0 for k in KEY_NAMES}
+    for it in items:
+        code = d2save.code_str(it["code"]).strip()
+        if code in out:
+            n = it.get("advanced_stash_stack_size")
+            out[code] += int(n) if n is not None else int(it.get("quantity") or 1)
+    return out
+
+
+def plan_step(plan: dict, keys: dict | None) -> str | None:
+    """The tasks the plan wants now: the first step not skipped whose goals aren't met (a step without goals runs
+    for good), else the fallback. Unknown key counts keep the current choice (None)."""
+    if keys is None:
+        return None
+    for st in plan.get("steps") or []:
+        if st["tasks"] in (plan.get("failed") or []):
+            continue
+        if not st.get("until") or any(keys.get(k, 0) < n for k, n in st["until"].items()):
+            return st["tasks"]
+    return plan.get("fallback")
+
+
 class Supervisor:
     def __init__(self, cfg: dict):
         self.cfg = cfg
@@ -98,6 +158,8 @@ class Supervisor:
         r = (cfg.get("remote") or {})
         self.remote_url = r.get("url")
         self.remote_synced = False
+        self.plan_at = 0.0
+        self.plan_fails = 0
         tf = r.get("token_file")
         self.remote_token = Path(tf).expanduser().read_text().strip() if tf and Path(tf).expanduser().exists() else ""
 
@@ -167,13 +229,46 @@ class Supervisor:
             self.last_end = f"failed ({self.fails} in a row): {last[0][-160:]}"
             self.state = "backoff"
             log.warning("session ended badly after %.0f s (%s); next try in %d min", took, self.last_end, wait // 60)
+            self.plan_failed(read_desired())
             # 2026-11-21 03:25: D2R hung on a loading screen and every retry for 5 h met the same hung game
             self.restart_game()
         else:
+            self.plan_fails = 0
             self.fails, self.last_end = 0, f"ended normally after {took / 60:.0f} min"
             self.state = "idle"
             log.info("session ended normally after %.0f min", took / 60)
             self.restart_game()
+
+    def plan_failed(self, d: dict) -> None:
+        """A bad session on a plan step: after PLAN_FAILS in a row, skip the step (the next one starts now)."""
+        plan = d.get("plan")
+        if not plan or d.get("tasks") == plan.get("fallback"):
+            return
+        self.plan_fails += 1
+        if self.plan_fails < PLAN_FAILS:
+            return
+        failed = list(plan.get("failed") or []) + [d["tasks"]]
+        log.warning("plan: %s failed %d sessions in a row: skipped", d["tasks"], self.plan_fails)
+        write_desired(plan={**plan, "failed": failed})
+        self.plan_fails, self.fails, self.backoff_until = 0, 0, 0.0
+        self.plan_at = 0.0
+
+    def plan_tick(self, d: dict) -> dict:
+        """Keep desired tasks on the plan's current step (re-counted every PLAN_EVERY_S)."""
+        plan = d.get("plan")
+        if not plan or not d.get("run") or time.time() - self.plan_at < PLAN_EVERY_S:
+            return d
+        self.plan_at = time.time()
+        keys = key_counts(self.cfg)
+        want = plan_step(plan, keys)
+        if keys is not None:
+            self.plan_keys = keys
+        if want and want != d.get("tasks"):
+            have = ", ".join(f"{KEY_NAMES[k]} {n}" for k, n in (keys or {}).items())
+            log.info("plan: keys %s -> %s (was %s)", have, want, d.get("tasks"))
+            self.plan_fails = 0
+            d = write_desired(tasks=want, set_by="plan")
+        return d
 
     def restart_game(self) -> None:
         """A finished session leaves her at the menu: close D2R so the next session starts it fresh (it grows in
@@ -205,7 +300,7 @@ class Supervisor:
             "machine": platform.node(), "ts": time.time(),
             "supervisor": {"state": self.state, "fails": self.fails, "backoff_until": self.backoff_until,
                            "last_end": self.last_end, "pid": self.proc.pid if self.running() else None},
-            "desired": read_desired(), "bot": control.read_status(),
+            "desired": read_desired(), "bot": control.read_status(), "keys": getattr(self, "plan_keys", None),
             "runs": tail_csv(RUNS_CSV, 30 if self.remote_synced or not self.remote_url else 1000),  # 1st: backfill
             "loot": [ln for ln in tail_lines(LOOT_CSV, 40)],
         }
@@ -232,6 +327,9 @@ class Supervisor:
                 keep["stopped_by"] = None  # started from the site: an old F12 no longer applies
             if any(cur.get(k) != v for k, v in keep.items()):
                 log.info("remote: desired %s", keep)
+                if cur.get("plan") and keep.get("tasks") not in (None, cur.get("tasks")):
+                    keep["plan"] = None  # Stephen picked a task on the site: that replaces the plan
+                    log.info("remote: task picked on the site, plan dropped")
                 write_desired(**keep, set_by="remote")
         cmd = reply.get("command")
         if cmd in ("stop_now", "stop_after_run"):
@@ -274,6 +372,7 @@ class Supervisor:
         if self.proc is not None and self.proc.poll() is not None:
             self.ended()
             d = read_desired()
+        d = self.plan_tick(d)
         if d["run"] and not self.running() and self.f12_seen(d):
             log.info("F12 ended the last session: staying stopped")
             d = write_desired(run=False, stopped_by="F12")
@@ -313,9 +412,16 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--start", metavar="TASKS", help="set desired: run these tasks (e.g. meph, lk, lk,meph) and exit")
     ap.add_argument("--stop", action="store_true", help="set desired: stop after the current run, and exit")
+    ap.add_argument("--plan", metavar="STEPS", help='run steps in order until their key goals are met, e.g. '
+                    '"summoner:pk2=12 countess:pk1=12 nmandy" (pk1 Terror, pk2 Hate, pk3 Destruction), and exit')
+    ap.add_argument("--fallback", metavar="TASKS", help="with --plan: what runs once every step is done or skipped")
     a = ap.parse_args(argv)
+    if a.plan:
+        plan = parse_plan(a.plan, a.fallback)
+        print(write_desired(run=True, tasks=plan["steps"][0]["tasks"], plan=plan, stopped_by=None, set_by="cli"))
+        return 0
     if a.start:
-        print(write_desired(run=True, tasks=a.start, stopped_by=None, set_by="cli"))
+        print(write_desired(run=True, tasks=a.start, plan=None, stopped_by=None, set_by="cli"))
         return 0
     if a.stop:
         print(write_desired(run=False, set_by="cli"))

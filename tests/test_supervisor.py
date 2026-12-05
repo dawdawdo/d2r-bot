@@ -136,3 +136,53 @@ def test_failed_session_restarts_the_game(sup):
     """2026-11-21: a hung D2R (stuck 'loading') failed every session for 5 h; a fresh game is the fix."""
     end_with(sup, "run 1/150 fail\nERROR 4 failures in a row; stopping\n", 1)
     assert sup.closed == [1]
+
+
+# --- plans (Stephen 2026-12-04: summoner and countess until 12 of each key, then Andariel, else LK) ---------------
+def test_parse_plan():
+    p = sv.parse_plan("summoner:pk2=12 countess:pk1=12 nmandy", "lk")
+    assert p == {"steps": [{"tasks": "summoner", "until": {"pk2": 12}}, {"tasks": "countess", "until": {"pk1": 12}},
+                           {"tasks": "nmandy", "until": {}}], "fallback": "lk", "failed": []}
+
+
+def test_plan_step_follows_the_keys():
+    p = sv.parse_plan("summoner:pk2=12 countess:pk1=12 nmandy", "lk")
+    assert sv.plan_step(p, {"pk1": 10, "pk2": 2, "pk3": 4}) == "summoner"
+    assert sv.plan_step(p, {"pk1": 10, "pk2": 12, "pk3": 4}) == "countess"
+    assert sv.plan_step(p, {"pk1": 13, "pk2": 12, "pk3": 4}) == "nmandy"  # no goal: runs for good
+    assert sv.plan_step(p, None) is None  # keys unreadable: keep what runs
+    assert sv.plan_step({**p, "failed": ["summoner", "nmandy"]}, {"pk1": 10, "pk2": 2}) == "countess"
+    assert sv.plan_step({**p, "failed": ["countess", "nmandy"]}, {"pk1": 10, "pk2": 12}) == "lk"
+
+
+def test_plan_switches_tasks_when_a_goal_is_met(sup, monkeypatch):
+    plan = sv.parse_plan("summoner:pk2=12 countess:pk1=12 nmandy", "lk")
+    sv.write_desired(run=True, tasks="summoner", plan=plan)
+    monkeypatch.setattr(sv, "key_counts", lambda cfg: {"pk1": 10, "pk2": 12, "pk3": 4})
+    d = sup.plan_tick(sv.read_desired())
+    assert d["tasks"] == "countess" and sv.read_desired()["tasks"] == "countess"
+    monkeypatch.setattr(sv, "key_counts", lambda cfg: {"pk1": 12, "pk2": 12, "pk3": 4})
+    assert sup.plan_tick(sv.read_desired())["tasks"] == "countess"  # not re-counted within PLAN_EVERY_S
+    sup.plan_at = 0
+    assert sup.plan_tick(sv.read_desired())["tasks"] == "nmandy"
+
+
+def test_plan_skips_a_step_after_two_bad_sessions(sup, monkeypatch):
+    plan = sv.parse_plan("summoner:pk2=12 nmandy", "lk")
+    sv.write_desired(run=True, tasks="nmandy", plan={**plan, "failed": []})
+    monkeypatch.setattr(sv, "key_counts", lambda cfg: {"pk1": 10, "pk2": 12, "pk3": 4})
+    end_with(sup, "run 1/150 fail\n3 failures in a row: giving up\n", 1)
+    assert sv.read_desired()["plan"]["failed"] == []
+    end_with(sup, "run 1/150 fail\n3 failures in a row: giving up\n", 1)
+    assert sv.read_desired()["plan"]["failed"] == ["nmandy"] and sup.backoff_until == 0
+    sup.plan_at = 0
+    assert sup.plan_tick(sv.read_desired())["tasks"] == "lk"
+    end_with(sup, "run 1/150 fail\n3 failures in a row: giving up\n", 1)
+    end_with(sup, "run 1/150 fail\n3 failures in a row: giving up\n", 1)
+    assert sv.read_desired()["plan"]["failed"] == ["nmandy"]  # the fallback is never skipped
+
+
+def test_start_drops_the_plan(sup):
+    sv.write_desired(run=True, tasks="summoner", plan=sv.parse_plan("summoner:pk2=12", "lk"))
+    sv.main(["--start", "lk"])
+    assert sv.read_desired()["plan"] is None and sv.read_desired()["tasks"] == "lk"
