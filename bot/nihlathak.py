@@ -296,6 +296,13 @@ class NihlathakFight(TeachFight):
                     return x, y, nb["life"]
         return None
 
+    def _sweep_for_him(self) -> tuple[int, int, float] | None:
+        """The full sweep (his cast points, the rings): (x, y, life) if his bar shows anywhere."""
+        f = self.find()
+        hit = (f[0][0], f[0][1], f[1]) if f is not None and f[2] else None
+        self.say(f"nihlathak: full sweep for him -> {hit}")
+        return hit
+
     def kill(self, limit: float = NIH_LIMIT) -> bool:
         from .andy import BLIZZARD_CD
         from .nav import CENTER
@@ -346,11 +353,16 @@ class NihlathakFight(TeachFight):
                         misses += 1
                         quiet = quiet + 1 if self.bars == 0 else 0
                         if quiet >= NIH_QUIET and casts >= NIH_QUIET_CASTS:
-                            # no monster at all under any point around his spot: him and his pack dead (or gone)
-                            self.cleared = True
-                            self.say(f"nihlathak: nothing alive around his spot for {quiet} looks ({casts} casts)"
-                                     f"{'' if seen else ', his bar never read'}: the fight is over")
-                            return False
+                            # no monster at all under any point around his spot: him and his pack dead, or he
+                            # teleported (Imp Teleport: 12-05 16:25 "over" 3 s after a 75 % sighting, then Corpse
+                            # Explosion took her 96 -> 34 % at the loot). One full sweep for his bar first.
+                            hit = self._sweep_for_him()
+                            if hit is None:
+                                self.cleared = True
+                                self.say(f"nihlathak: nothing alive around his spot for {quiet} looks ({casts} casts)"
+                                         f"{'' if seen else ', his bar never read'}, none in a full sweep: the fight is over")
+                                return False
+                            quiet = 0
                 if hit is None and misses and misses % NIH_WIDE_EVERY == 0:
                     f = self.find()  # the full sweep
                     hit = (f[0][0], f[0][1], f[1]) if f is not None and f[2] else None
@@ -366,10 +378,15 @@ class NihlathakFight(TeachFight):
                         return True
                 elif misses:
                     if seen and self.life <= NIH_DEAD_LIFE and misses >= NIH_GONE:
-                        self.seen_dead = True
-                        self.say(f"nihlathak: his bar last read {self.life:.2f}, gone for {misses} looks: dead")
-                        return True
-                    if not seen and misses >= 3 * NIH_WIDE_EVERY:
+                        found = self._sweep_for_him()  # (he teleports: gone from his spot isn't dead)
+                        if found is None:
+                            self.seen_dead = True
+                            self.say(f"nihlathak: his bar last read {self.life:.2f}, gone for {misses} looks and from "
+                                     f"a full sweep: dead")
+                            return True
+                        tx, ty, self.life = found
+                        self.last, self.her_at, misses = (tx, ty), time.time(), 0
+                    elif not seen and misses >= 3 * NIH_WIDE_EVERY:
                         self.say(f"nihlathak: never seen in {time.time() - t0:.0f} s")
                         return False
                 if casts % 6 == 0:
@@ -427,11 +444,11 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     safety = bot.cfg["safety"]
     saved = dict(safety)
     safety.update(bot.cfg.get("nihlathak", {}).get("fight_safety", FIGHT_SAFETY))
-    try:
+    try:  # the loot too: it goes to his spot, and a Nihlathak still alive explodes the bodies there (16:25)
         dead = f.kill(limit=limit)
+        log.info("Nihlathak %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
+        picked = f.loot()
     finally:
         safety.clear()
         safety.update(saved)
-    log.info("Nihlathak %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
-    picked = f.loot()
     return {"nihlathak": int(dead), "cleared": f.cleared, "picked": picked, "clicks": clicks}
