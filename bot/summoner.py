@@ -484,7 +484,8 @@ TEACH_AMBIGUOUS = 0.6  # a fix is dropped when another shift has this share of i
 TEACH_RETRIES = 2    # a click that didn't move her is made again this many times
 TEACH_AHEAD = 4      # the route's views looked at past the current one (a landing a step or two ahead)
 TEACH_LOST = 3       # unmatched views in a row: lost, no more blind clicks
-TEACH_STAYED_MAX = 8  # clicks that didn't move her: stuck (hits, or a click the game ignores)
+TEACH_STAYED_MAX = 6  # clicks in a row that didn't move her: stuck (12-04 21:04 a total of 8 over 34 clicks, mostly
+                      # single hits mid-cast, gave up a route that was on track)
 TEACH_RECENTER = 60  # screen px off the route after a blocked click: the short hop back onto it first
 
 
@@ -552,14 +553,14 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     mine = []  # (click, full frame after it) of the clicks that moved her: her own route if she arrives
     frame = bot.capture.grab()
     prev = orb_features(frame)
-    j, target, clicks, retries, stuck, lost = -1, -1, 0, 0, 0, 0
+    j, target, clicks, retries, stuck, lost, blocked = -1, -1, 0, 0, 0, 0, 0
     arrived, shift, nf = False, np.zeros(2), 0
     while clicks < 2 * n + 10:
         bot.check()
-        if lost >= TEACH_LOST or retries >= TEACH_STAYED_MAX:
+        if lost >= TEACH_LOST or blocked >= TEACH_STAYED_MAX:
             # blind clicks walk her into packs: 12-04 17:51 four "no match" clicks on, every hop blocked by hits, a
             # chicken at 20 %
-            log.info("summoner teach: giving up (%d unmatched in a row, %d blocked clicks)", lost, retries)
+            log.info("summoner teach: giving up (%d unmatched in a row, %d blocked clicks in a row)", lost, blocked)
             break
         cands = []
         for m in range(max(0, j - 1), min(n, j + TEACH_AHEAD + 1)):
@@ -605,6 +606,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         stayed = mv is not None and mv[1] >= CAST_FEATURES and float(np.hypot(*mv[0])) < CAST_STILL / 2
         stuck = stuck + 1 if stayed and nxt == target else (1 if stayed else 0)
         retries += stayed
+        blocked = blocked + 1 if stayed else 0
         target = nxt
         log.info("summoner teach: %s, shift (%.0f, %.0f) -> click %s %s at (%d, %d); moved %s%s", how, shift[0],
                  shift[1], st["i"], st["click"], x, y, "?" if mv is None else f"({mv[0][0]:.0f}, {mv[0][1]:.0f}) "
