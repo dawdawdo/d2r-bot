@@ -37,6 +37,8 @@ def route_dirs(route: str = "blizzaga_hell") -> tuple[Path, Path]:
 
 ROUTE_DIR, BOT_ROUTE_DIR = route_dirs()  # Blizzaga's (her own runs: automap up, 12-05 15:04)
 STAIRS_WAIT = 5.0   # s per click for the area to change (the click walks to the stairs first)
+LEG1_ARRIVED = 50   # features matching his last view of the Halls of Vaught: there (his pack crowds the view: 12-05 21:23
+                    # ThroatCutter stood at his cauldron, his pack all over her, 56 features; teach_replay's default 80)
 STAIRS_GONE = 25    # ORB features still matching the view from before the click: fewer = another area
 STAIRS_TRIES = [(0, 0), (0, -20), (-25, 0), (25, 0), (0, 20)]  # screen px around the stairs point
 
@@ -744,7 +746,7 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     automap_on(bot, look=0.6)
     folder, parts, record = leg_parts(1, route)
     t1 = teach_replay(bot, folder, shots=_sub(shots, "leg1"), record=record, parts=parts, tag="nihlathak leg 1",
-                      lost_max=4, finish_lost=True, engaged=engaged, overlay_gain=gain)
+                      lost_max=4, finish_lost=True, engaged=engaged, overlay_gain=gain, arrived_min=LEG1_ARRIVED)
     clicks = t0["clicks"] + t1["clicks"]
     if not t1["arrived"]:  # no fight in the wrong place (the Summoner's 12-04 lesson)
         bot.save_failure("nihlathak_leg1_lost")

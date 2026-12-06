@@ -583,7 +583,8 @@ def still_views(route: list[dict], feats: dict, scene: dict | None = None, gain:
 
 def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, record: Path | None = None,
                  parts: tuple | None = None, tag: str = "summoner teach", lost_max: int = TEACH_LOST,
-                 finish_lost: bool = False, engaged=None, overlay_gain: float = 0) -> dict:
+                 finish_lost: bool = False, engaged=None, overlay_gain: float = 0,
+                 arrived_min: int = TEACH_ARRIVED) -> dict:
     """The recorded teleports from the Arcane Sanctuary waypoint to the Summoner's platform. The map is the same every
     game (offline: the seed stays with the character), so a click made from where the route stood lands where it
     landed. Before each click: which of the route's next views ours matches best (and how far it's shifted) says where
@@ -635,7 +636,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             j, how = max(j, target), "no match"
             lost += j >= 0
         if j >= n - 1:
-            arrived = nf >= TEACH_ARRIVED
+            arrived = nf >= arrived_min
             break
         nxt = j + 1
         while nxt < n - 1 and still[nxt]:
@@ -718,7 +719,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         if gain:
             shift = true_shift((shift, nf), scene[route[m]["i"]], prev_scene, gain, TEACH_FINISH_SHIFT)[0]
         if m == n - 1:
-            arrived = nf >= TEACH_ARRIVED
+            arrived = nf >= arrived_min
             log.info("%s: finish: at the last view (%d features, shift (%.0f, %.0f))", tag, nf, *shift)
             break
         st = route[m + 1]
