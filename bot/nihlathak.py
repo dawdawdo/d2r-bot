@@ -204,6 +204,46 @@ MARK_INSIDE = 150  # screen px: the mark this far inside the view's edges where 
                    # at her view 7 it sat at x 1244, and 30 px off the route it was out of view)
 
 
+LABEL_RADIUS = 240  # px around the guess hovered for the stairs' label
+LABEL_STEP = 40
+LABEL_MAX = 90      # points at most per search (~0.2 s each)
+LABEL_MIN_W = 100   # "Halls of Vaught" is shorter than the Durance's "To The Durance of Hate Level 3" (WARP_MIN_W 150)
+NAME_BOX = (500, 0, 280, 50)  # a hovered monster's name bar (top centre): not a label
+
+
+def stairs_by_label(bot, around: tuple[int, int], radius: int = LABEL_RADIUS) -> tuple[int, int] | None:
+    """Hover a grid around `around`, nearest first, for the label the stairs show under the cursor ("Halls of
+    Vaught"); a settled second look confirms it. 12-05 20:59 (ThroatCutter): the view match put the stairs on her own
+    spot (it had locked onto the automap lines, which move ~1/8 of the floor) and 20 clicks there did nothing, the
+    pit ~70 px down-left of her."""
+    from .nav import frame_lag
+    from .vision.tooltip import CHAT, INFO, find_label
+
+    ax, ay = around
+    pts = sorted(((x, y) for y in range(ay - radius, ay + radius + 1, LABEL_STEP)
+                  for x in range(ax - radius, ax + radius + 1, LABEL_STEP) if 40 <= x <= 1240 and 60 <= y <= 600),
+                 key=lambda q: (q[0] - ax) ** 2 + (q[1] - ay) ** 2)[:LABEL_MAX]
+    ignore = (CHAT, INFO, NAME_BOX)
+    bot.input.move(1270, 590)
+    bot.kill.sleep(0.15 + frame_lag(bot))
+    before = bot.capture.grab()
+    for i, (x, y) in enumerate(pts):
+        if i % 8 == 0:
+            bot.check()
+        bot.input.move(x, y)
+        bot.kill.sleep(0.1 + frame_lag(bot))
+        if find_label(before, bot.capture.grab(), min_w=LABEL_MIN_W, ignore=ignore) is None:
+            continue
+        bot.kill.sleep(0.3)
+        box = find_label(before, bot.capture.grab(), min_w=LABEL_MIN_W, ignore=ignore)
+        if box is not None:
+            log.info("nihlathak: stairs label %s hovering (%d, %d) (%d px from the guess)", box, x, y,
+                     int(np.hypot(x - ax, y - ay)))
+            return x, y
+    log.info("nihlathak: no stairs label within %d px of %s", radius, around)
+    return None
+
+
 def stairs_near(bot, p: tuple[int, int], route: list[dict], feats: dict, aim: tuple[int, int], rounds: int = 4) -> bool:
     """Through the stairs from near them: her recorded stairs views place them exactly when they match; when they don't
     (12-05 16:28: she came at them from the other side), one click toward the mark's estimate walks her closer, and
@@ -211,6 +251,9 @@ def stairs_near(bot, p: tuple[int, int], route: list[dict], feats: dict, aim: tu
     times while she stood beside the pit."""
     for _ in range(rounds):
         q = stairs_by_views(bot, route, feats, aim, hops=1)
+        lab = stairs_by_label(bot, q or p)
+        if lab is not None and take_stairs(bot, lab, [(0, 0), (0, 12)]):
+            return True
         if q is not None:
             if take_stairs(bot, q, [(0, 0), (0, -20), (-25, 0)]):
                 return True
