@@ -541,7 +541,7 @@ def still_views(route: list[dict], feats: dict) -> list[bool]:
 
 def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, record: Path | None = None,
                  parts: tuple | None = None, tag: str = "summoner teach", lost_max: int = TEACH_LOST,
-                 finish_lost: bool = False) -> dict:
+                 finish_lost: bool = False, engaged=None) -> dict:
     """The recorded teleports from the Arcane Sanctuary waypoint to the Summoner's platform. The map is the same every
     game (offline: the seed stays with the character), so a click made from where the route stood lands where it
     landed. Before each click: which of the route's next views ours matches best (and how far it's shifted) says where
@@ -551,7 +551,8 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     {"steps", "clicks", "retries", "arrived", "aim": the casts at the Summoner, shifted the same way}.
     `parts`: (route, casts, features) when the caller cut them itself (bot/nihlathak.py: one leg of a longer
     recording); `tag` starts the log lines; `lost_max`: unmatched views in a row that end the route; `finish_lost`: the
-    wider look at the route's last views even after that (it clicks only on a match: 12-05 16:16 Nihlathak's leg 1 gave
+    wider look at the route's last views even after that (`engaged(bot)`: called when hops keep not moving her or she's
+    hurt after one, ThroatCutter fights what's on her: bot/nihlathak.melee_clear) (it clicks only on a match: 12-05 16:16 Nihlathak's leg 1 gave
     up three clicks from the end, its blind clicks right)."""
     folder = folder or route_dir()
     route, casts, feats = parts if parts is not None else route_parts(folder)
@@ -626,6 +627,14 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         blocked = blocked + 1 if stayed else 0
         recenter_blocked = recenter and stayed
         target = nxt
+        if engaged is not None and stayed and (blocked >= 2 or (bot.hp or 100) < 80):
+            # hits keep cancelling her hops (12-05 20:53: ThroatCutter pinned by a Temple Guard pack at a wall, 15 s of
+            # 20 px hops back and forth, chicken at 43 %): fight them, then go on from wherever that left her
+            log.info("%s: blocked %d in a row at HP %s: fighting what's on her", tag, blocked, bot.hp)
+            engaged(bot)
+            blocked, stuck, recenter_blocked = 0, 0, False
+            frame = bot.capture.grab()
+            cur = orb_features(frame)
         log.info("%s: %s, shift (%.0f, %.0f) -> click %s %s at (%d, %d); moved %s%s", tag, how, shift[0],
                  shift[1], st["i"], st["click"], x, y, "?" if mv is None else f"({mv[0][0]:.0f}, {mv[0][1]:.0f}) "
                  f"{mv[1]}", " - STAYED" if stayed else "")

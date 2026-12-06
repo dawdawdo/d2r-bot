@@ -446,6 +446,54 @@ MOSAIC_LAND = 70         # ... to a point this far short of him
 MOSAIC_GAP = 0.32        # s between melee clicks (one attack each)
 
 
+CLEAR_RING = [(0, -50), (50, -25), (60, 20), (0, 50), (-60, 20), (-50, -25), (0, -100), (100, -40), (100, 50),
+              (-100, 50), (-100, -40)]  # hover offsets around her for a monster's bar (a red life bar: not the merc)
+CLEAR_S = 10.0  # s at most per melee_clear
+
+
+def melee_clear(bot, max_s: float = CLEAR_S) -> int:
+    """ThroatCutter on the route, hops cancelled by hits: fight what's around her. Hover a ring around her for a
+    monster's bar, charge up on it and Dragon Talon it; until two looks in a row find none or max_s. Kicks made."""
+    from .vision.namebar import name_bar
+
+    sk = bot.cfg["hotkeys"]["skills"]
+    t0, empty, kicks, charged = time.time(), 0, 0, 0.0
+
+    def hit(skill: str, x: int, y: int, n: int) -> None:
+        bot.press(sk[skill])
+        bot.kill.sleep(0.12)
+        for _ in range(n):
+            bot.click(x, y, "right", hover=0)
+            bot.sleep(MOSAIC_GAP)
+
+    try:
+        while time.time() - t0 < max_s and empty < 2:
+            bot.check()
+            target = None
+            for dx, dy in CLEAR_RING:
+                x, y = CENTER[0] + dx, CENTER[1] + dy
+                bot.input.move(x, y)
+                bot.kill.sleep(0.05)
+                if name_bar(bot.capture.grab()) is not None:
+                    target = (x, y)
+                    break
+            if target is None:
+                empty += 1
+                continue
+            empty = 0
+            if time.time() - charged > MOSAIC_RECHARGE_S:
+                for skill in MOSAIC_CHARGES:
+                    hit(skill, *target, 2)
+                charged = time.time()
+            hit("dragon_talon", *target, MOSAIC_KICKS)
+            kicks += MOSAIC_KICKS
+    finally:
+        bot.press(sk["teleport"])
+        bot.kill.sleep(0.12)
+    log.info("nihlathak: melee clear: %d kicks in %.1f s, HP %s MP %s", kicks, time.time() - t0, bot.hp, bot.mp)
+    return kicks
+
+
 class MosaicFight(NihlathakFight):
     """ThroatCutter (two Mosaics, Stephen's build): find his bar (his pack's spot in Stephen's last view, then the
     sweep), teleport next to him, charge up (Claws of Thunder, Blades of Ice, Phoenix Strike: MOSAIC_HITS hits each on
@@ -629,12 +677,15 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     automap_on(bot)
     route = bot.cfg["game"]["route"]
     ncfg = bot.cfg.get("nihlathak", {})
+    melee = ncfg.get("fight", "blizzard") == "mosaic"
+    engaged = melee_clear if melee else None  # she fights through a pack that pins her; Blizzaga's runs don't stop
     folder, parts, record = leg_parts(0, route)
     full = parts
     k = mark_from(folder, parts[0])
     if k is not None:  # the route only until the stairs' mark shows, then the mark (15:51: 5,300 px in 13 hops)
         parts, record = (parts[0][:k + 1], parts[1], parts[2]), None
-    t0 = teach_replay(bot, folder, shots=_sub(shots, "leg0"), record=record, parts=parts, tag="nihlathak leg 0")
+    t0 = teach_replay(bot, folder, shots=_sub(shots, "leg0"), record=record, parts=parts, tag="nihlathak leg 0",
+                      engaged=engaged)
     if k is not None and not t0["arrived"]:
         bot.save_failure("nihlathak_leg0_lost")
     if k is not None or not (t0["arrived"] and take_stairs(bot, t0["aim"][0])):
@@ -649,7 +700,7 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     automap_on(bot, look=0.6)
     folder, parts, record = leg_parts(1, route)
     t1 = teach_replay(bot, folder, shots=_sub(shots, "leg1"), record=record, parts=parts, tag="nihlathak leg 1",
-                      lost_max=4, finish_lost=True)
+                      lost_max=4, finish_lost=True, engaged=engaged)
     clicks = t0["clicks"] + t1["clicks"]
     if not t1["arrived"]:  # no fight in the wrong place (the Summoner's 12-04 lesson)
         bot.save_failure("nihlathak_leg1_lost")
@@ -661,7 +712,6 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     saved = dict(safety)
     safety.update(ncfg.get("fight_safety", FIGHT_SAFETY))
     aim = t1["aim"]
-    melee = ncfg.get("fight", "blizzard") == "mosaic"
     try:  # the loot too: it goes to his spot, and a Nihlathak still alive explodes the bodies there (16:25)
         if ncfg.get("lure", True) and not melee:
             aim = lure(bot, parts, aim, t1["end_shift"])

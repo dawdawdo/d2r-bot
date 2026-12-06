@@ -68,7 +68,13 @@ def main() -> int:
         bot.cries_at = time.time()
         bot.guard(True)
         bot.sleep(1.0)
-        res = nihlathak.run(bot, shots=out, fight=not args.no_fight)
+        saved = dict(cfg["safety"])
+        cfg["safety"].update(cfg.get("nihlathak", {}).get("safety", {}))  # the run's potions, as the task sets them
+        try:
+            res = nihlathak.run(bot, shots=out, fight=not args.no_fight)
+        finally:
+            cfg["safety"].clear()
+            cfg["safety"].update(saved)
         cv2.imwrite(str(out / "end.jpg"), bot.capture.grab())
         print("result:", json.dumps(res, default=str), flush=True)
     except BotError as e:
