@@ -1,4 +1,4 @@
-"""Nihlathak (Act 5 Hell, Halls of Vaught): Keys of Destruction. Blizzaga.
+"""Nihlathak (Act 5 Hell, Halls of Vaught): Keys of Destruction. ThroatCutter since 12-05 (Blizzaga before).
 
 Halls of Pain waypoint -> her recorded teleports until the stairs' automap mark shows -> the mark -> the stairs (her
 last recorded views place them exactly) -> Halls of Vaught along her recorded route -> the fight (NihlathakFight:
@@ -31,9 +31,14 @@ class Nihlathak(Task):
 
     @classmethod
     def ready(cls, cfg: dict) -> bool:
+        from ..config import for_character, task_character
         from ..nihlathak import ready
 
-        return ready()
+        try:  # the recording of the character that plays it (config nihlathak.character: ThroatCutter since 12-05)
+            route = for_character(cfg, task_character(cfg, [cls.name]))["game"]["route"]
+        except ValueError:
+            route = cfg["game"]["route"]
+        return ready(route)
 
     def enter(self, bot: Controller, stow: bool = False, chained: bool = False) -> None:
         from ..town import act1_to, act2_to, act4_to, act5_to

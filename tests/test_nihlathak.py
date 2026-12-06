@@ -28,3 +28,35 @@ def test_name_template_reads_his_bar_only():
     views = N.ROUTE_DIR / "views"
     assert namebar.is_named(cv2.imread(str(views / "093.jpg")), "nihlathak")  # "Nihlathak" (75 %)
     assert not namebar.is_named(cv2.imread(str(views / "100.jpg")), "nihlathak")  # "Ice Spawn"
+
+
+def test_throatcutter_legs_and_ready():
+    """Her 12-05 recording: 23 hops, the stairs click, 8 hops; no casts at him, so leg 1 aims at aim_points."""
+    from bot.config import load_config
+    from bot.tasks.nihlathak import Nihlathak
+
+    his, _ = N.route_dirs("throatcutter_hell")
+    steps, casts, feats = N.stephen_parts(0, his)
+    assert steps[0]["i"] == 0 and steps[-1]["i"] == 22 and [c["i"] for c in casts] == [23]
+    assert casts[0]["button"] == "left"
+    steps, casts, feats = N.stephen_parts(1, his)
+    assert [st["i"] for st in steps] == list(range(24, 32)) and len(casts) == 5
+    assert all(len(c["click"]) == 2 for c in casts)
+    folder, parts, record = N.leg_parts(1, "throatcutter_hell")
+    assert folder == his and record.parent.name == "nihlathak_route_bot" and "throatcutter_hell" in str(record)
+    assert N.ready("throatcutter_hell") and N.ready()
+    assert Nihlathak.ready(load_config())
+
+
+def test_throatcutter_plays_nihlathak(monkeypatch):
+    from bot.config import for_character, load_config, task_character
+
+    monkeypatch.delenv("D2R_CHARACTER", raising=False)
+    cfg = load_config()
+    assert task_character(cfg, ["nihlathak"]) == "ThroatCutter"
+    tc = for_character(cfg, "ThroatCutter")
+    n = tc["nihlathak"]
+    assert n["fight"] == "mosaic" and n["lure"] is False and n["timeout_s"] == 300
+    assert n["fight_safety"]["chicken_hp_pct"] == 45 and tc["safety"]["potion_mp_pct"] == 45
+    assert all(s in tc["hotkeys"]["skills"] for s in N.MOSAIC_CHARGES + ("dragon_talon", "teleport"))
+    assert cfg["nihlathak"].get("fight", "blizzard") == "blizzard"  # Blizzaga's config untouched

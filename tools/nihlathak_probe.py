@@ -2,6 +2,7 @@
 exit. Frames: logs/nihlathak/probe/<time>/leg0, leg1 (teach_NN_ii.jpg), end.jpg, sheet_leg*.jpg next to his views.
 
   timeout -s INT 360 python tools/nihlathak_probe.py [--no-fight]
+  D2R_CHARACTER=ThroatCutter timeout -s INT 360 python tools/nihlathak_probe.py   # (her profile, her recording)
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from bot.config import ROOT  # noqa: E402
 from bot.controller import BotError, Controller  # noqa: E402
-from bot.durance import automap_shown, to_durance2  # noqa: E402
+from bot.durance import to_durance2  # noqa: E402
 from bot.io import open_backend  # noqa: E402
 from bot.lifecycle import save_and_exit  # noqa: E402
 from bot.session import start_session  # noqa: E402
@@ -58,13 +59,10 @@ def main() -> int:
     b.window.focus()
     from bot import nihlathak
 
-    refs = {leg: nihlathak.leg_parts(leg)[:2] for leg in (0, 1)}  # (a run that arrives saves her own legs)
+    refs = {leg: nihlathak.leg_parts(leg, cfg["game"]["route"])[:2] for leg in (0, 1)}  # (an arrival saves her legs)
     try:
         to_durance2(bot, say=lambda m: print(m, flush=True), dest="wp_halls_of_pain", merc=True)
         set_players(bot, 1)
-        if automap_shown(bot.capture.grab()):
-            bot.press("tab")  # the route's views are matched with the automap off
-            bot.kill.sleep(0.3)
         cast_warcries(bot)
         cast_buffs(bot)
         bot.cries_at = time.time()

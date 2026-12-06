@@ -135,7 +135,9 @@ summoner:              # The Summoner (bot/tasks/summoner.py, bot/summoner.py te
   fight_s: 120
   players: 1           # key chance 8.6 % per kill at players 1 (11.6 % at 3); Stephen: players 1
 
-nihlathak:             # Nihlathak (bot/tasks/nihlathak.py, bot/nihlathak.py), Blizzaga: Keys of Destruction
+nihlathak:             # Nihlathak (bot/tasks/nihlathak.py, bot/nihlathak.py): Keys of Destruction
+  character: ThroatCutter  # Stephen 12-05 17:03 "let's try Throatcutter": Blizzaga's Blizzard fight never held (0 kills
+                       # in ~20 soak runs); her values below are Blizzaga's, profiles.ThroatCutter.nihlathak overrides them
   timeout_s: 300       # waypoint -> stairs -> his spot (~75 s) -> fight (<= fight_s) -> loot
   fight_s: 45          # Stephen's 12-05 kill took ~3 s of Blizzards; the probes' ~5-10 s
   players: 1
@@ -198,8 +200,16 @@ profiles:
       buffs: [fade, burst_of_speed]
       warcries: []                   # BC/BO sit on her swap set, and her weapon swap is Mouse 4/5 (not F6): not wired yet
     inventory: {protected: [[0, 0, 10, 4]]}  # her whole inventory (charms, cube, tomes) until a run has seen it
-    safety: {es_broken_mp_pct: 0}    # no Energy Shield
+    # Stephen 12-05 20:40: "it takes a lot of mana to teleport - more than she has": mana potions below 45 % (the guard
+    # drinks blue first), a belt of mostly mana, and no hop below 10 % (wait up to 10 s for 40 %: nav.mana_wait)
+    safety: {es_broken_mp_pct: 0, potion_mp_pct: 45, hop_min_mp: 10, hop_resume_mp: 40, hop_wait_s: 10}
+    belt: {antidote_cols: 0, fill: mana}
     cube: {enabled: false}
+    nihlathak:
+      fight: mosaic                  # bot/nihlathak.MosaicFight: teleport next to him, charge up, Dragon Talon
+      lure: false
+      safety: {potion_hp_pct: 70, potion_mp_pct: 45}
+      fight_safety: {potion_hp_pct: 75, chicken_hp_pct: 45}  # ~1,000+ life, but Corpse Explosion bursts are big
 
 tunnels:               # Ancient Tunnels task (bot/tunnels.py)
   timeout_s: 420       # waypoint -> trap door -> farm; the run's deadline

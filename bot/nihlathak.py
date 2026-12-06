@@ -1,4 +1,4 @@
-"""Nihlathak (Act 5 Hell, Halls of Vaught): Keys of Destruction. Blizzaga.
+"""Nihlathak (Act 5 Hell, Halls of Vaught): Keys of Destruction. Blizzaga, then ThroatCutter (MosaicFight, 12-05).
 
 Halls of Pain waypoint -> Stephen's recorded teleports to the stairs (leg 0) -> a left click on the stairs -> the Halls
 of Vaught -> his teleports to Nihlathak's spot (leg 1) -> the fight (NihlathakFight: the Andariel loop, his bar =
@@ -6,9 +6,9 @@ templates/name_nihlathak.png, cut from Stephen's view 93) -> loot. Each leg is r
 (bot/summoner.teach_replay: the map is the same every game offline, so a click made from where the recording stood
 lands where it landed; our view vs his says how far she is from that spot).
 
-Stephen's 12-05 recording: maps/blizzaga_hell/nihlathak_route (legs.json cuts it into legs). Her own runs replace it leg
-by leg: maps/blizzaga_hell/nihlathak_route_bot/leg0, leg1 (summoner.save_route; leg 0's "aim" is the stairs point, leg
-1's her casts at Nihlathak).
+Stephen's 12-05 recordings: maps/<route>/nihlathak_route (legs.json cuts it into legs; <route> = the character's
+game.route: blizzaga_hell, throatcutter_hell). Her own runs replace it leg by leg: maps/<route>/nihlathak_route_bot/leg0,
+leg1 (summoner.save_route; leg 0's "aim" is the stairs point, leg 1's her casts at Nihlathak).
 """
 from __future__ import annotations
 
@@ -28,8 +28,14 @@ from .summoner import TeachFight, orb_features, orb_shift, route_parts, teach_re
 
 log = logging.getLogger(__name__)
 
-ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "nihlathak_route"
-BOT_ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "nihlathak_route_bot"  # her runs along his (automap up, 12-05 15:04)
+
+
+def route_dirs(route: str = "blizzaga_hell") -> tuple[Path, Path]:
+    """(Stephen's recording, her own runs along it) for a character's maps/<route>/."""
+    return ROOT / "maps" / route / "nihlathak_route", ROOT / "maps" / route / "nihlathak_route_bot"
+
+
+ROUTE_DIR, BOT_ROUTE_DIR = route_dirs()  # Blizzaga's (her own runs: automap up, 12-05 15:04)
 STAIRS_WAIT = 5.0   # s per click for the area to change (the click walks to the stairs first)
 STAIRS_GONE = 25    # ORB features still matching the view from before the click: fewer = another area
 STAIRS_TRIES = [(0, 0), (0, -20), (-25, 0), (25, 0), (0, 20)]  # screen px around the stairs point
@@ -42,22 +48,27 @@ def stephen_parts(leg: int, folder: Path = ROUTE_DIR) -> tuple[list[dict], list[
     by = {st["i"]: st for st in json.loads((folder / "route.json").read_text())["steps"]}
     patch = spec.get("patch", {})
     steps = [dict(by[i], **patch.get(str(i), {})) for i in spec[f"leg{leg}"]]
-    casts = [by[spec["stairs"]]] if leg == 0 else [by[i] for i in spec["aim"]]
+    # leg 1's aim: his casts at Nihlathak, or (ThroatCutter: F10 with him on screen, no casts) points picked off his
+    # last view where the pack stood
+    casts = [by[spec["stairs"]]] if leg == 0 else [by[i] for i in spec.get("aim", [])] + \
+        [{"click": list(p)} for p in spec.get("aim_points", [])]
     feats = {st["i"]: orb_features(cv2.imread(str(folder / st["view"]))) for st in steps}
     return steps, casts, feats
 
 
-def leg_parts(leg: int) -> tuple[Path, tuple, Path | None]:
+def leg_parts(leg: int, route: str = "blizzaga_hell") -> tuple[Path, tuple, Path | None]:
     """(folder, parts, record): her own run of this leg when there is one (her frames match hers far better: no
     automap overlay, the same HUD), else Stephen's, plus where a run of his that arrives saves itself."""
-    mine = BOT_ROUTE_DIR / f"leg{leg}"
+    his, bots = route_dirs(route)
+    mine = bots / f"leg{leg}"
     if (mine / "route.json").exists():
         return mine, route_parts(mine), None
-    return ROUTE_DIR, stephen_parts(leg), mine
+    return his, stephen_parts(leg, his), mine
 
 
-def ready() -> bool:
-    return (BOT_ROUTE_DIR / "leg1" / "route.json").exists() or (ROUTE_DIR / "legs.json").exists()
+def ready(route: str = "blizzaga_hell") -> bool:
+    his, bots = route_dirs(route)
+    return (bots / "leg1" / "route.json").exists() or (his / "legs.json").exists()
 
 
 def automap_on(bot, look: float = 1.2) -> None:
@@ -426,6 +437,121 @@ class NihlathakFight(TeachFight):
         return False
 
 
+MOSAIC_CHARGES = ("claws_of_thunder", "blades_of_ice", "phoenix_strike")  # charge-up skills (hotkeys.skills names)
+MOSAIC_HITS = 3          # hits per charge-up skill (3 charges each)
+MOSAIC_RECHARGE_S = 8.0  # charge again this often: two Mosaics keep most charges through the kicks, this is insurance
+MOSAIC_KICKS = 3         # Dragon Talon clicks between looks for his bar
+MOSAIC_REACH = 160       # px from her: farther than this, teleport next to him first
+MOSAIC_LAND = 70         # ... to a point this far short of him
+MOSAIC_GAP = 0.32        # s between melee clicks (one attack each)
+
+
+class MosaicFight(NihlathakFight):
+    """ThroatCutter (two Mosaics, Stephen's build): find his bar (his pack's spot in Stephen's last view, then the
+    sweep), teleport next to him, charge up (Claws of Thunder, Blades of Ice, Phoenix Strike: MOSAIC_HITS hits each on
+    him or whatever stands by him), then Dragon Talon kicks at him release them all; the releases are area damage, so
+    his Ice Spawns go too. His bar is read the Blizzaga fight's way (the cursor is on him after each kick); she walks
+    up to him as she hits, so the look also covers the points between him and her."""
+
+    def _hit(self, skill: str, x: float, y: float, n: int) -> None:
+        bot = self.bot
+        bot.press(self.sk[skill])
+        bot.kill.sleep(0.12)  # the skill must be up before the click (a click that beats it teleports: 12-05 16:31)
+        for _ in range(n):
+            bot.click(int(np.clip(x, 40, 1240)), int(np.clip(y, 60, 600)), "right", hover=0)
+            bot.sleep(MOSAIC_GAP)
+
+    def _to_him(self, tx: float, ty: float) -> tuple[float, float]:
+        """Teleport to MOSAIC_LAND px short of him; where he is on screen after it (the view follows her)."""
+        from .nav import TP_SETTLE, frame_lag
+
+        bot = self.bot
+        dx, dy = tx - CENTER[0], ty - CENTER[1]
+        d = float(np.hypot(dx, dy))
+        if d <= MOSAIC_REACH:
+            return tx, ty
+        k = (d - MOSAIC_LAND) / d
+        bot.press(self.sk["teleport"])
+        bot.kill.sleep(0.12)
+        bot.click(int(np.clip(CENTER[0] + dx * k, 40, 1240)), int(np.clip(CENTER[1] + dy * k, 60, 600)), "right",
+                  hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.1)
+        self.say(f"nihlathak: teleported next to him ({d:.0f} px away)")
+        return CENTER[0] + dx * MOSAIC_LAND / d, CENTER[1] + dy * MOSAIC_LAND / d
+
+    def _near(self, tx: float, ty: float) -> list:
+        """Hover points between him and her (she closes in as she hits) and around her."""
+        mx, my = 0.5 * (tx + CENTER[0]), 0.5 * (ty + CENTER[1])
+        return [(mx, my), (CENTER[0] + 50, CENTER[1] - 30), (CENTER[0] - 50, CENTER[1] - 30),
+                (CENTER[0], CENTER[1] - 60), (CENTER[0] + 45, CENTER[1] + 25), (CENTER[0] - 45, CENTER[1] + 25)]
+
+    def kill(self, limit: float = NIH_LIMIT) -> bool:
+        bot, sk = self.bot, self.sk
+        t0 = snap_at = time.time()
+        tx, ty = (float(np.median([a[0] for a in self.aim])), float(np.median([a[1] for a in self.aim]))) \
+            if self.aim else CENTER
+        out = ROOT / "logs" / "nihlathak" / "fights" / time.strftime("%m%d-%H%M%S")
+        out.mkdir(parents=True, exist_ok=True)
+        misses, kicks, seen, quiet, charged_at = 0, 0, False, 0, 0.0
+        self.her_at = 0.0
+        self.last = (int(tx), int(ty))
+        hit = self._look(tx, ty, list(self.aim)) or self._sweep_for_him()
+        try:
+            while time.time() - t0 < limit:
+                bot.check()
+                if time.time() - snap_at > 3:
+                    cv2.imwrite(str(out / f"{time.time() - t0:04.1f}_hp{bot.hp or 0:.0f}.jpg"),
+                                cv2.resize(bot.capture.grab(), None, fx=0.5, fy=0.5))
+                    snap_at = time.time()
+                if hit is not None:
+                    tx, ty, life = hit
+                    self.last, self.life, self.her_at, seen, misses, quiet = (tx, ty), life, time.time(), True, 0, 0
+                    if life <= 0.0:
+                        self.seen_dead = True
+                        self.say("nihlathak: his bar is empty: dead")
+                        return True
+                if seen or hit is not None:
+                    tx, ty = self._to_him(tx, ty)
+                if time.time() - charged_at > MOSAIC_RECHARGE_S:
+                    for skill in MOSAIC_CHARGES:
+                        self._hit(skill, tx, ty, MOSAIC_HITS)
+                    charged_at = time.time()
+                self._hit("dragon_talon", tx, ty, MOSAIC_KICKS)
+                kicks += MOSAIC_KICKS
+                self.bars = 0
+                hit = self._look(tx, ty, self._near(tx, ty))
+                if hit is not None:
+                    continue
+                misses += 1
+                quiet = quiet + 1 if self.bars == 0 else 0
+                if quiet >= NIH_QUIET and kicks >= NIH_QUIET_CASTS:
+                    hit = self._sweep_for_him()  # (Imp Teleport: gone from her side isn't dead)
+                    if hit is None:
+                        self.cleared = True
+                        self.say(f"nihlathak: nothing alive by her for {quiet} looks ({kicks} kicks)"
+                                 f"{'' if seen else ', his bar never read'}, none in a full sweep: the fight is over")
+                        return False
+                elif seen and self.life <= NIH_DEAD_LIFE and misses >= NIH_GONE:
+                    hit = self._sweep_for_him()
+                    if hit is None:
+                        self.seen_dead = True
+                        self.say(f"nihlathak: his bar last read {self.life:.2f}, gone for {misses} looks and from a "
+                                 f"full sweep: dead")
+                        return True
+                elif misses % NIH_WIDE_EVERY == 0:
+                    hit = self._sweep_for_him()
+                    if hit is None and not seen and misses >= 3 * NIH_WIDE_EVERY:
+                        self.say(f"nihlathak: never seen in {time.time() - t0:.0f} s")
+                        return False
+                if kicks % 9 == 0:
+                    self.say(f"nihlathak: kick {kicks}: his life {self.life:.2f} (seen {time.time() - self.her_at:.0f} s "
+                             f"ago), HP {bot.hp} MP {bot.mp}")
+        finally:
+            bot.press(sk["teleport"])
+            bot.input.move(1270, 590)
+        return False
+
+
 LURE_S = 9.0        # s of Blizzards at the room's mouth after hopping back out
 LURE_HURT = 70      # % life: one more hop back during the lure
 LURE_MOUTH = 0.55   # Blizzard this far along her way back into the room (Glacial Spike at 0.35)
@@ -501,7 +627,9 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     """At the Halls of Pain waypoint: leg 0, the stairs, leg 1, the fight, the loot.
     {"nihlathak": 0/1, "cleared", "picked", "clicks"}"""
     automap_on(bot)
-    folder, parts, record = leg_parts(0)
+    route = bot.cfg["game"]["route"]
+    ncfg = bot.cfg.get("nihlathak", {})
+    folder, parts, record = leg_parts(0, route)
     full = parts
     k = mark_from(folder, parts[0])
     if k is not None:  # the route only until the stairs' mark shows, then the mark (15:51: 5,300 px in 13 hops)
@@ -519,7 +647,7 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
                            f"{t0['end_features']} features; mark {'not ' if p is None else ''}reached)")
     bot.sleep(0.5)  # the first click of leg 1 is made from the arrival spot, unshifted: let the view settle
     automap_on(bot, look=0.6)
-    folder, parts, record = leg_parts(1)
+    folder, parts, record = leg_parts(1, route)
     t1 = teach_replay(bot, folder, shots=_sub(shots, "leg1"), record=record, parts=parts, tag="nihlathak leg 1",
                       lost_max=4, finish_lost=True)
     clicks = t0["clicks"] + t1["clicks"]
@@ -531,12 +659,13 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
         return {"nihlathak": 0, "cleared": False, "picked": [], "clicks": clicks}
     safety = bot.cfg["safety"]
     saved = dict(safety)
-    safety.update(bot.cfg.get("nihlathak", {}).get("fight_safety", FIGHT_SAFETY))
+    safety.update(ncfg.get("fight_safety", FIGHT_SAFETY))
     aim = t1["aim"]
+    melee = ncfg.get("fight", "blizzard") == "mosaic"
     try:  # the loot too: it goes to his spot, and a Nihlathak still alive explodes the bodies there (16:25)
-        if bot.cfg.get("nihlathak", {}).get("lure", True):
+        if ncfg.get("lure", True) and not melee:
             aim = lure(bot, parts, aim, t1["end_shift"])
-        f = NihlathakFight(bot, aim)
+        f = (MosaicFight if melee else NihlathakFight)(bot, aim)
         dead = f.kill(limit=limit)
         log.info("Nihlathak %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
         picked = f.loot()
