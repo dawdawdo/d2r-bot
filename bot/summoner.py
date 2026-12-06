@@ -692,7 +692,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             nxt = target
         x = int(np.clip(st["click"][0] + shift[0], 20, 1260))
         y = int(np.clip(st["click"][1] + shift[1], 60, y_max(x)))
-        mana_wait(bot)  # a hop without mana doesn't move: it would read as blocked (ThroatCutter's Enigma, 12-05)
+        mana_wait(bot, engaged)  # a hop without mana doesn't move: it would read as blocked (ThroatCutter's Enigma, 12-05)
         bot.press(tp)
         bot.click(x, y, "right", hover=0)
         bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)
@@ -758,7 +758,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         y = int(np.clip(st["click"][1] + shift[1], 60, y_max(x)))
         log.info("%s: finish: at view %d (%d features), shift (%.0f, %.0f) -> click %d at (%d, %d)", tag, m, nf,
                  shift[0], shift[1], st["i"], x, y)
-        mana_wait(bot)
+        mana_wait(bot, engaged)
         bot.press(tp)
         bot.click(x, y, "right", hover=0)
         bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)

@@ -661,8 +661,12 @@ def restock_at_akara(bot: Controller) -> bool:
         _buy(bot, "mana_potion" if mana_first or sum(x == "hp" for x in k) > sum(x == "mp" for x in k)
              else "healing_potion", 4)
         k2 = kinds()
-        if k2 == k:
-            break  # nothing changed (no gold?)
+        if k2 == k:  # nothing changed: no gold on her (12-05 21:38 ThroatCutter, 0 carried: belt hp, -, -, mp)
+            from . import state
+
+            log.warning("Akara: the belt didn't fill (no gold?): withdrawing before the next potions")
+            state.save({**state.load(), "gold_needed": True})
+            break
         k = k2
     if None not in k:
         _buy(bot, "healing_potion", 4, until_spill=True)
@@ -744,6 +748,10 @@ def town_stop(bot: Controller, cfg: dict, repair: bool = False, stow: bool = Fal
         from .vision.orbs import belt_kinds
 
         belt = "antidote" in belt_kinds(bot.capture.grab(), cfg["vision"]["belt"])
+    if belt and state.load().get("gold_needed"):  # no gold for Akara's potions last time: the stash first
+        walked = True
+        withdraw_gold(bot)
+        close_stash(bot)
     if hp_low or belt:
         log.info("Act 1: Akara (%s)", ", ".join(w for w, on in (("heal", hp_low), ("potions", belt)) if on))
         walked = True

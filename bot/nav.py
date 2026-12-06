@@ -141,7 +141,7 @@ def frame_lag(bot) -> float:
     return float((getattr(bot, "cfg", None) or {}).get("game", {}).get("frame_lag") or 0.0)
 
 
-def mana_wait(bot: Controller) -> None:
+def mana_wait(bot: Controller, hurt=None) -> None:
     """A character whose teleports outrun his mana (Smoked: ~250 mana, ~20 a teleport, 12-04) waits for it below
     safety.hop_min_mp (0 = never) instead of clicking: a hop without mana doesn't move, which reads as a wall to the
     learners and as "blocked" to the walkers."""
@@ -155,6 +155,11 @@ def mana_wait(bot: Controller) -> None:
     while bot.clock() < t_end:
         bot.sleep(1.0)
         bot.observe()
+        if hurt is not None and (bot.hp or 100) < 85:
+            # never stand there taking it (12-05 21:40 ThroatCutter: belt empty, MP 8 %, a pack took her 100 -> 51 %
+            # in the 10 s wait): `hurt` fights back (bot/nihlathak.melee_clear)
+            log.info("MP %.0f%%, HP %.0f%%: fighting while the mana comes back", bot.mp or 0, bot.hp or 0)
+            hurt(bot)
         if bot.mp is not None and bot.mp >= want:
             break
 
