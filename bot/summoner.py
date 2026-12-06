@@ -496,6 +496,10 @@ TEACH_LOST = 3       # unmatched views in a row: lost, no more blind clicks
 TEACH_STAYED_MAX = 6  # clicks in a row that didn't move her: stuck (12-04 21:04 a total of 8 over 34 clicks, mostly
                       # single hits mid-cast, gave up a route that was on track)
 TEACH_RECENTER = 60  # screen px off the route after a blocked click: the short hop back onto it first
+TEACH_MAX_FIX = 600.0  # screen px: a corrected (overlay_gain) shift longer than this is a wrong match (21:31: "at view 2,
+                       # (928, -272)" right after view 3 sent her back into a pack); the next candidate, else no match
+ENGAGED_HP = 85        # % life after a click: the engaged fight (losing life to a pack she should kill, not hop through)
+ENGAGED_GAP = 4.0      # s between engaged fights
 TEACH_FINISH = 3     # extra clicks at the end when the last views don't match within TEACH_SHIFT
 TEACH_FINISH_SHIFT = 400.0  # ... looked for this far off (only the route's last 3 views: his platform is distinctive)
 
@@ -612,6 +616,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     j, target, clicks, retries, stuck, lost, blocked = -1, -1, 0, 0, 0, 0, 0
     recenter_blocked = False  # the last click was the hop back onto the route and it didn't move her
     arrived, shift, nf = False, np.zeros(2), 0
+    engaged_at = -1e9
     while clicks < 2 * n + 10:
         bot.check()
         if lost >= lost_max or blocked >= TEACH_STAYED_MAX:
@@ -624,10 +629,18 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             r = orb_shift(feats[route[m]["i"]], prev, max_shift=TEACH_SHIFT, ratio=TEACH_AMBIGUOUS)
             if r is not None and r[1] >= TEACH_INLIERS:
                 cands.append((r[1], m, r[0]))
+        if cands and gain:
+            ok = []
+            for c in sorted(cands, key=lambda c: -c[0]):
+                fixed = true_shift((c[2], c[0]), scene[route[c[1]]["i"]], prev_scene, gain, TEACH_SHIFT)[0]
+                if float(np.hypot(*fixed)) <= TEACH_MAX_FIX:
+                    ok.append((c[0], c[1], fixed))
+                    break
+                log.info("%s: view %d (%d features) corrected to %s px: a wrong match", tag, c[1], c[0],
+                         np.round(fixed).astype(int).tolist())
+            cands = ok
         if cands:
             nf, m, shift = max(cands, key=lambda c: c[0])
-            if gain:
-                shift = true_shift((shift, nf), scene[route[m]["i"]], prev_scene, gain, TEACH_SHIFT)[0]
             while m + 1 < n and still[m + 1]:  # his views repeat where a click didn't move him: the last of them
                 m += 1
             j, how, lost = m, f"at view {m} ({nf} features)", 0
@@ -677,13 +690,14 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         blocked = blocked + 1 if stayed else 0
         recenter_blocked = recenter and stayed
         target = nxt
-        if engaged is not None and stayed and (bot.hp or 100) < 90:
+        if engaged is not None and (bot.hp or 100) < ENGAGED_HP and bot.clock() - engaged_at > ENGAGED_GAP:
             # hits keep cancelling her hops (12-05 20:53: ThroatCutter pinned by a Temple Guard pack at a wall, 15 s of
             # 20 px hops back and forth, chicken at 43 %): fight them, then go on from wherever that left her. Only when
             # she's losing life: a hop that a wall stops is the retry rule's (21:12: 13 fights with nothing there, and the
             # reset retry count kept the same dead click going)
-            log.info("%s: blocked %d in a row at HP %s: fighting what's on her", tag, blocked, bot.hp)
+            log.info("%s: HP %s after a click (blocked %d in a row): fighting what's on her", tag, bot.hp, blocked)
             engaged(bot)
+            engaged_at = bot.clock()
             blocked, recenter_blocked = 0, False
             frame = bot.capture.grab()
             cur = orb_features(frame)
