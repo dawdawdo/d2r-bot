@@ -58,6 +58,6 @@ def test_throatcutter_plays_nihlathak(monkeypatch):
     tc = for_character(cfg, "ThroatCutter")
     n = tc["nihlathak"]
     assert n["fight"] == "mosaic" and n["lure"] is False and n["timeout_s"] == 300
-    assert n["fight_safety"]["chicken_hp_pct"] == 55 and n["safety"]["chicken_hp_pct"] == 60 and tc["safety"]["potion_mp_pct"] == 45
+    assert n["fight_safety"]["chicken_hp_pct"] == 45 and n["safety"]["chicken_hp_pct"] == 50 and tc["safety"]["potion_mp_pct"] == 45
     assert all(s in tc["hotkeys"]["skills"] for s in N.MOSAIC_CHARGES + ("dragon_talon", "teleport"))
     assert cfg["nihlathak"].get("fight", "blizzard") == "blizzard"  # Blizzaga's config untouched

@@ -547,8 +547,8 @@ def monster_near(bot, rings=(CLEAR_RING, OUTER_RING), is_boss=None) -> tuple[int
 
 
 def melee_clear(bot, max_s: float = CLEAR_S) -> int:
-    """ThroatCutter on the route, losing life: fight what's around her (Stephen's way: charged up, Dragon Talon) until
-    two looks in a row find no monster or max_s. Kicks made."""
+    """ThroatCutter on the route, losing life: Dragon Talon what's around her until two looks in a row find no monster
+    or max_s. Kicks made."""
     sk = bot.cfg["hotkeys"]["skills"]
     t0, empty, kicks = time.time(), 0, 0
     try:
@@ -559,7 +559,8 @@ def melee_clear(bot, max_s: float = CLEAR_S) -> int:
                 empty += 1
                 continue
             empty = 0
-            charge_up(bot, m[0], m[1])
+            # kicks only: the six charges take ~6 s of hits (23:21: a Night Lord pack took her 72 -> 50 % while she
+            # charged); the fight at his spot charges up
             _melee(bot, "dragon_talon", m[0], m[1], MOSAIC_KICKS)
             kicks += MOSAIC_KICKS
     finally:
