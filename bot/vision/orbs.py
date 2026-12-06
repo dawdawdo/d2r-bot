@@ -93,3 +93,35 @@ def orb_pcts(frame: np.ndarray, orb_cfg: dict) -> dict[str, float]:
         name: round(100 * orb_fill(frame, c["region"], c["color"]), 1)
         for name, c in orb_cfg.items()
     }
+
+
+DIED_REGION = (480, 180, 320, 80)  # x, y, w, h: "You have died" (red, centre) on the death screen
+_DIED_TPL: list = []
+
+
+def _red_mask(img: np.ndarray) -> np.ndarray:
+    s = img.astype(np.int16)
+    return ((s[..., 2] > 110) & (s[..., 2] > 2 * s[..., 1]) & (s[..., 2] > 2 * s[..., 0])).astype(np.uint8) * 255
+
+
+def died_text(frame: np.ndarray, thresh: float = 0.6) -> bool:
+    """The death screen's "You have died" (templates/died_text.png, its red pixels). The orbs don't always say it:
+    12-05 23:27 ThroatCutter's dimmed death screen read as HP 82 % for 50 s while the bot kept clicking. Death frames
+    score 0.98-1.0, 400 other failure frames at most 0.15."""
+    if not _DIED_TPL:
+        from pathlib import Path
+
+        import cv2
+
+        p = Path(__file__).resolve().parent.parent / "assets" / "templates" / "died_text.png"
+        _DIED_TPL.append(cv2.imread(str(p), cv2.IMREAD_GRAYSCALE))
+    import cv2
+
+    tpl = _DIED_TPL[0]
+    if tpl is None or frame is None or frame.shape[1] != 1280:
+        return False
+    x, y, w, h = DIED_REGION
+    m = _red_mask(frame[y:y + h, x:x + w])
+    if int(m.sum()) < 255 * 200:  # not enough red there for the text
+        return False
+    return float(cv2.minMaxLoc(cv2.matchTemplate(m, tpl, cv2.TM_CCOEFF_NORMED))[1]) >= thresh

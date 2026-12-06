@@ -723,6 +723,30 @@ def lure(bot, parts: tuple, aim: list, end_shift) -> list:
     return [(int(np.clip(a[0] + d[0], 40, 1240)), int(np.clip(a[1] + d[1], 60, 600))) for a in aim]
 
 
+FIGHT_MP = 40      # % mana: below it, a mana potion before her fight
+FIGHT_MP_MIN = 20  # % mana: still below it (no potion), no fight: Fade, the charges and Dragon Talon all cost mana
+
+
+def mana_gate(bot) -> None:
+    """ThroatCutter before the fight: top up from the belt; with no mana and none to drink, leave rather than stand in
+    his pack without skills (12-05 23:27: MP 0 on arrival, the belt's mana gone, dead within ~10 s)."""
+    from .vision.orbs import belt_kinds
+
+    bot.observe()
+    if (bot.mp or 0) >= FIGHT_MP:
+        return
+    kinds = belt_kinds(bot.capture.grab(), bot.cfg["vision"]["belt"])
+    key = next((k for k, kind in zip(bot.cfg["hotkeys"]["potions"], kinds) if kind in ("mp", "rejuv")), None)
+    if key is not None:
+        bot.press(key)
+        bot.sleep(1.5)  # (a mana potion fills over ~1 s)
+        bot.observe()
+    log.info("nihlathak: mana before the fight %.0f%% (%s)", bot.mp or 0, f"drank {key}" if key else "nothing to drink")
+    if (bot.mp or 0) < FIGHT_MP_MIN:
+        bot.save_failure("nihlathak_no_mana")
+        raise BotError(f"nihlathak: no mana for the fight (MP {bot.mp or 0:.0f} %, no mana potion): leaving")
+
+
 def _sub(shots: Path | None, name: str) -> Path | None:
     if shots is None:
         return None
@@ -768,6 +792,8 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
                        f"{t1['end_features']} features)")
     if not fight:
         return {"nihlathak": 0, "cleared": False, "picked": [], "clicks": clicks}
+    if melee:
+        mana_gate(bot)
     safety = bot.cfg["safety"]
     saved = dict(safety)
     safety.update(ncfg.get("fight_safety", FIGHT_SAFETY))

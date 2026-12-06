@@ -58,6 +58,19 @@ def test_throatcutter_plays_nihlathak(monkeypatch):
     tc = for_character(cfg, "ThroatCutter")
     n = tc["nihlathak"]
     assert n["fight"] == "mosaic" and n["lure"] is False and n["timeout_s"] == 300
-    assert n["fight_safety"]["chicken_hp_pct"] == 45 and n["safety"]["chicken_hp_pct"] == 50 and tc["safety"]["potion_mp_pct"] == 45
+    assert n["fight_safety"]["chicken_hp_pct"] == 45 and n["safety"]["chicken_hp_pct"] == 50 and tc["safety"]["potion_mp_pct"] == 35
     assert all(s in tc["hotkeys"]["skills"] for s in N.MOSAIC_CHARGES + ("dragon_talon", "teleport"))
     assert cfg["nihlathak"].get("fight", "blizzard") == "blizzard"  # Blizzaga's config untouched
+
+
+def test_death_screen_text():
+    """23:27: the dimmed death screen read as HP 82 %; the red "You have died" says it."""
+    import glob
+
+    from bot.config import ROOT
+    from bot.vision.orbs import died_text
+
+    assert died_text(cv2.imread(str(ROOT / "fixtures" / "death" / "died_throatcutter_20261205-232801.png")))
+    others = sorted(glob.glob(str(ROOT / "fixtures" / "labeled" / "*" / "*.png")))
+    others = list(others)
+    assert others and not any(died_text(cv2.imread(p)) for p in others)

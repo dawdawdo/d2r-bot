@@ -110,7 +110,7 @@ class Controller:
             log.debug("det label: %s", ex)
 
     def _check_vitals(self) -> None:
-        from .vision.orbs import orb_pcts
+        from .vision.orbs import died_text, orb_pcts
 
         orbs = orb_pcts(self.frame, self.cfg["vision"]["orbs"])
         self.hp, self.mp = orbs["hp"], orbs["mp"]
@@ -123,11 +123,12 @@ class Controller:
             except Exception as ex:  # noqa: BLE001 - training data must never stop a run
                 log.debug("recorder: %s", ex)
         s = self.cfg["safety"]
-        if self.hp <= 1:
+        dead_text = self.hp > 1 and self.hp < 95 and died_text(self.frame)  # (a full orb is no death screen: skip it)
+        if self.hp <= 1 or dead_text:
             if rec is not None:
                 rec.event("died", f"a{getattr(self, 'act', 0)}")
             self.save_failure("died")
-            raise Died("HP orb empty")
+            raise Died("HP orb empty" if not dead_text else f"death screen (the orb read {self.hp:.0f} %)")
         if self.hp < s["chicken_hp_pct"]:
             if rec is not None:
                 rec.event("chicken", f"a{getattr(self, 'act', 0)}")
