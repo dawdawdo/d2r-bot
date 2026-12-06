@@ -810,6 +810,8 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     bot.sleep(0.5)  # the first click of leg 1 is made from the arrival spot, unshifted: let the view settle
     automap_on(bot, look=0.6)
     folder, parts, record = leg_parts(1, route)
+    if gain:  # her runs don't replace his views (12-06: the one saved at 22:00 arrived 384 px off his spot and moved
+        record = None  # every later arrival and aim by that much)
     t1 = teach_replay(bot, folder, shots=_sub(shots, "leg1"), record=record, parts=parts, tag="nihlathak leg 1",
                       lost_max=4, finish_lost=True, engaged=engaged, overlay_gain=gain, arrived_min=LEG1_ARRIVED)
     clicks = t0["clicks"] + t1["clicks"]
