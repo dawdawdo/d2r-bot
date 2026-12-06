@@ -546,6 +546,34 @@ def monster_near(bot, rings=(CLEAR_RING, OUTER_RING), is_boss=None) -> tuple[int
     return None
 
 
+SCREEN_GRID = [(x, y) for y in range(90, 560, 75) for x in range(120, 1180, 105)]  # the play area, ~70 points
+
+
+def screen_sweep(bot, is_boss=None, prefer_boss: bool = True) -> tuple[int, int, bool, float] | None:
+    """Hover the whole play area, nearest to her first, for monster bars: (x, y, is_him, life) of him if his bar shows
+    anywhere (prefer_boss), else of the nearest monster; None if no monster at all is on screen. 12-06 00:08: his Ice
+    Spawn pack stood ~300 px off, outside the rings around her; the fight called it over, and his Corpse Explosion
+    killed her at the loot (99 -> 0 %)."""
+    from .vision.namebar import name_bar
+
+    first = None
+    for i, (x, y) in enumerate(sorted(SCREEN_GRID, key=lambda q: (q[0] - CENTER[0]) ** 2 + (q[1] - CENTER[1]) ** 2)):
+        if i % 10 == 0:
+            bot.check()
+        bot.input.move(x, y)
+        bot.kill.sleep(0.05)
+        f = bot.capture.grab()
+        nb = name_bar(f)
+        if nb is None:
+            continue
+        him = bool(is_boss and is_boss(f, nb))
+        if him or not prefer_boss:
+            return x, y, him, float(nb["life"])
+        if first is None:
+            first = (x, y, False, float(nb["life"]))
+    return first
+
+
 def melee_clear(bot, max_s: float = CLEAR_S) -> int:
     """ThroatCutter on the route, losing life: Dragon Talon what's around her until two looks in a row find no monster
     or max_s. Kicks made."""
@@ -620,22 +648,20 @@ class MosaicFight(NihlathakFight):
                     tx, ty = self._to(tx, ty)  # nothing on her yet: on toward his spot
                     continue
                 if m is None:
+                    m = screen_sweep(bot, self.is_boss)  # the rest of the pack (or him) farther off
+                if m is None:
                     empty += 1
-                    if seen and self.life <= NIH_DEAD_LIFE and empty >= 2 or empty >= 3 and kicks >= NIH_QUIET_CASTS:
-                        hit = self._sweep_for_him()
-                        if hit is None:
-                            if seen and self.life <= NIH_DEAD_LIFE:
-                                self.seen_dead = True
-                                self.say(f"nihlathak: his bar last read {self.life:.2f}, nothing left around her and "
-                                         f"none in a full sweep: dead ({kicks} kicks)")
-                                return True
-                            self.cleared = True
-                            self.say(f"nihlathak: nothing left around her ({kicks} kicks"
-                                     f"{'' if seen else ', his bar never read'}), none in a full sweep: over")
-                            return False
-                        m = (hit[0], hit[1], True, hit[2])
-                    else:
-                        continue
+                    if empty >= 2:
+                        if seen and self.life <= NIH_DEAD_LIFE:
+                            self.seen_dead = True
+                            self.say(f"nihlathak: his bar last read {self.life:.2f}, no monster left on screen: dead "
+                                     f"({kicks} kicks)")
+                            return True
+                        self.cleared = True
+                        self.say(f"nihlathak: no monster left on screen ({kicks} kicks"
+                                 f"{'' if seen else ', his bar never read'}): over")
+                        return False
+                    continue
                 empty = 0
                 x, y, him, life = m
                 if him:
@@ -804,7 +830,13 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
         f = (MosaicFight if melee else NihlathakFight)(bot, aim)
         dead = f.kill(limit=limit)
         log.info("Nihlathak %s (HP %.0f%% MP %.0f%%)", "dead" if dead else "NOT killed", bot.hp or 0, bot.mp or 0)
-        picked = f.loot()
+        if melee and screen_sweep(bot, f.is_boss) is not None:
+            # something alive on screen (his Corpse Explosion needs only his eyes on the bodies: 00:08 99 -> 0 % at the
+            # loot): no loot, leave
+            log.info("nihlathak: monsters still on screen: no loot")
+            picked = []
+        else:
+            picked = f.loot()
     finally:
         safety.clear()
         safety.update(saved)
