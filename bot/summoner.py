@@ -21,7 +21,7 @@ import cv2
 import numpy as np
 
 from .config import ROOT
-from .nav import CENTER, HOP_GAIN, TP_SETTLE, Odometer, frame_lag, in_play, mana_wait
+from .nav import CENTER, TP_SETTLE, Odometer, frame_lag, in_play, mana_wait
 
 log = logging.getLogger(__name__)
 
@@ -623,7 +623,8 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         for k in range(n - 1):
             if still[k + 1]:
                 continue
-            by_click = -(np.asarray(route[k + 1]["click"], float) - np.asarray(CENTER, float)) / HOP_GAIN
+            by_click = -(np.asarray(route[k + 1]["click"], float) - np.asarray(CENTER, float))  # (her hops here land a
+            # little short of the click, not HOP_GAIN long: walls and the dark floor's shift)
             r = true_shift(orb_shift(feats[route[k]["i"]], feats[route[k + 1]["i"]]), scene[route[k]["i"]],
                            scene[route[k + 1]["i"]], gain)
             hop = r[0] if r is not None and float(np.hypot(*(r[0] - by_click))) < 150 else by_click
