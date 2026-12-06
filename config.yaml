@@ -136,6 +136,8 @@ summoner:              # The Summoner (bot/tasks/summoner.py, bot/summoner.py te
   players: 1           # key chance 8.6 % per kill at players 1 (11.6 % at 3); Stephen: players 1
 
 nihlathak:             # Nihlathak (bot/tasks/nihlathak.py, bot/nihlathak.py): Keys of Destruction
+  auto: false          # Stephen 12-06 09:10: "Let's give up on the nihlathak auto-runs. I'll do them myself" (0 kills in ~35
+                       # Blizzaga + ThroatCutter runs 12-05; ThroatCutter died 4x, 800k gold). true = the task is offered again
   character: ThroatCutter  # Stephen 12-05 17:03 "let's try Throatcutter": Blizzaga's Blizzard fight never held (0 kills
                        # in ~20 soak runs); her values below are Blizzaga's, profiles.ThroatCutter.nihlathak overrides them
   timeout_s: 300       # waypoint -> stairs -> his spot (~75 s) -> fight (<= fight_s) -> loot

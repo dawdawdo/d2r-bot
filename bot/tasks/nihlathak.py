@@ -34,6 +34,8 @@ class Nihlathak(Task):
         from ..config import for_character, task_character
         from ..nihlathak import ready
 
+        if not (cfg.get("nihlathak") or {}).get("auto", True):  # Stephen runs him himself (12-06)
+            return False
         try:  # the recording of the character that plays it (config nihlathak.character: ThroatCutter since 12-05)
             route = for_character(cfg, task_character(cfg, [cls.name]))["game"]["route"]
         except ValueError:

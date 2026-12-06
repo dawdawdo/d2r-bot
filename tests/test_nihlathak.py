@@ -46,7 +46,7 @@ def test_throatcutter_legs_and_ready():
     assert "throatcutter_hell" in str(folder)  # Stephen's recording, or her own run of it once one arrived (22:00)
     assert (folder == his and record.parent.name == "nihlathak_route_bot") or (record is None and folder.name == "leg1")
     assert N.ready("throatcutter_hell") and N.ready()
-    assert Nihlathak.ready(load_config())
+    assert not Nihlathak.ready(load_config())  # auto: false since 12-06 (Stephen runs him himself)
 
 
 def test_throatcutter_plays_nihlathak(monkeypatch):
