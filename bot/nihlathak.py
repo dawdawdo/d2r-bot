@@ -24,7 +24,7 @@ from .andy import AndyFight
 from .config import ROOT
 from .nav import CENTER
 from .controller import BotError
-from .summoner import TeachFight, orb_features, orb_shift, route_parts, teach_replay
+from .summoner import TeachFight, orb_features, orb_shift, route_parts, scene_only, teach_replay, true_shift
 
 log = logging.getLogger(__name__)
 
@@ -290,6 +290,7 @@ def to_stairs_by_mark(bot, hops: int = 16) -> tuple[int, int] | None:
     from .nav import TP_SETTLE, frame_lag, in_play
 
     tp = bot.cfg["hotkeys"]["skills"]["teleport"]
+    gain = bot.cfg.get("nihlathak", {}).get("overlay_gain", 0)
     last, turn = None, 0
     for _ in range(hops):
         bot.check()
@@ -303,8 +304,10 @@ def to_stairs_by_mark(bot, hops: int = 16) -> tuple[int, int] | None:
             return None
         d = float(np.hypot(*last))
         sx, sy = CENTER_X + last[0] + STAIRS_FROM_MARK[0], CENTER_Y + last[1] + STAIRS_FROM_MARK[1]
-        if d <= MARK_NEAR and 40 <= sx <= 1240 and 60 <= sy <= 600:
-            p = (int(sx), int(sy))
+        if d <= MARK_NEAR:
+            # (off the screen's edge: the nearest point on it; the label search looks around it. 21:55 ThroatCutter at
+            # 293 px with the stairs above the top edge hopped into a wall 5 times instead)
+            p = (int(np.clip(sx, 40, 1240)), int(np.clip(sy, 60, 600)))
             log.info("nihlathak: stairs mark %.0f px off (%s): stairs at %s", d, "read" if fresh else "dead reckoned", p)
             return p
         a = np.radians(MARK_TURNS[turn % len(MARK_TURNS)])
@@ -315,7 +318,10 @@ def to_stairs_by_mark(bot, hops: int = 16) -> tuple[int, int] | None:
         bot.press(tp)
         bot.click(int(CENTER_X + dx), int(CENTER_Y + dy), "right", hover=0)
         bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)
-        mv = orb_shift(before, orb_features(bot.capture.grab()))
+        g = bot.capture.grab()
+        mv = orb_shift(before, orb_features(g))
+        if gain:  # the automap's strokes move ~1/8 of the floor: a 100 px hop read as < 15 px, "stayed" (21:55)
+            mv = true_shift(mv, orb_features(scene_only(f)), orb_features(scene_only(g)), gain)
         stayed = mv is not None and mv[1] >= 100 and float(np.hypot(*mv[0])) < 15
         turn = turn + 1 if stayed else 0
         last = last - np.array([dx, dy]) * 1.17 if not stayed else last
