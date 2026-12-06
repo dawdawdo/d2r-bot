@@ -587,8 +587,9 @@ def melee_clear(bot, max_s: float = CLEAR_S) -> int:
                 empty += 1
                 continue
             empty = 0
-            # kicks only: the six charges take ~6 s of hits (23:21: a Night Lord pack took her 72 -> 50 % while she
-            # charged); the fight at his spot charges up
+            # Stephen's way here too: charged up (two Mosaics keep the charges, so once per MOSAIC_RECHARGE_S), then the
+            # kicks release them on the pack. Kicks alone (00:13-00:29) were too weak: 5 of 6 runs out on the way
+            charge_up(bot, m[0], m[1])
             _melee(bot, "dragon_talon", m[0], m[1], MOSAIC_KICKS)
             kicks += MOSAIC_KICKS
     finally:
