@@ -248,6 +248,13 @@ def run(bot, limit: float = 150) -> dict:
 # --- Stephen's recorded route (tools/record_route.py --summoner, 2026-12-03) --------------------------------------
 ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "summoner_route"
 CLICK_Y_MAX = 630  # his casts reached y 618 (above the centre HUD bar, which starts ~650): keep them, clamp lower ones
+GLOBE_Y_MAX = 575  # ... but the life / mana globes' frames rise higher at the sides (x < 380, x > 900): 12-05 21:12 a
+                   # click at (320, 624) landed on the life globe's angel 36 times and never teleported
+
+
+def y_max(x: float) -> int:
+    """The lowest screen y a click at x still lands on the floor."""
+    return GLOBE_Y_MAX if x < 380 or x > 900 else CLICK_Y_MAX
 
 
 def recorded_steps(folder: Path = ROUTE_DIR) -> list[dict]:
@@ -635,8 +642,8 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             nxt, stuck = min(nxt + 1, n - 1), 0
         st = route[nxt]
         x, y = st["click"][0] + shift[0], st["click"][1] + shift[1]
-        off = not (20 <= x <= 1260 and 60 <= y <= CLICK_Y_MAX)
-        hud = not (20 <= x <= 1260) or y > CLICK_Y_MAX  # clamped there it lands on the HUD / the edge: no teleport
+        off = not (20 <= x <= 1260 and 60 <= y <= y_max(x))
+        hud = not (20 <= x <= 1260) or y > y_max(x)  # clamped there it lands on the HUD / the edge: no teleport
         far = float(np.hypot(*shift)) > TEACH_RECENTER
         recenter = j >= 0 and not recenter_blocked and (
             (hud and float(np.hypot(*shift)) > 15) or (off and far) or (stuck and far))
@@ -651,7 +658,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             st = {"i": f"{route[j]['i']} (back on the route)", "click": [CENTER[0], CENTER[1]]}
             nxt = target
         x = int(np.clip(st["click"][0] + shift[0], 20, 1260))
-        y = int(np.clip(st["click"][1] + shift[1], 60, CLICK_Y_MAX))
+        y = int(np.clip(st["click"][1] + shift[1], 60, y_max(x)))
         mana_wait(bot)  # a hop without mana doesn't move: it would read as blocked (ThroatCutter's Enigma, 12-05)
         bot.press(tp)
         bot.click(x, y, "right", hover=0)
@@ -667,12 +674,14 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         blocked = blocked + 1 if stayed else 0
         recenter_blocked = recenter and stayed
         target = nxt
-        if engaged is not None and stayed and (blocked >= 2 or (bot.hp or 100) < 80):
+        if engaged is not None and stayed and (bot.hp or 100) < 90:
             # hits keep cancelling her hops (12-05 20:53: ThroatCutter pinned by a Temple Guard pack at a wall, 15 s of
-            # 20 px hops back and forth, chicken at 43 %): fight them, then go on from wherever that left her
+            # 20 px hops back and forth, chicken at 43 %): fight them, then go on from wherever that left her. Only when
+            # she's losing life: a hop that a wall stops is the retry rule's (21:12: 13 fights with nothing there, and the
+            # reset retry count kept the same dead click going)
             log.info("%s: blocked %d in a row at HP %s: fighting what's on her", tag, blocked, bot.hp)
             engaged(bot)
-            blocked, stuck, recenter_blocked = 0, 0, False
+            blocked, recenter_blocked = 0, False
             frame = bot.capture.grab()
             cur = orb_features(frame)
             cur_scene = orb_features(scene_only(frame)) if gain else None
@@ -712,7 +721,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             break
         st = route[m + 1]
         x = int(np.clip(st["click"][0] + shift[0], 20, 1260))
-        y = int(np.clip(st["click"][1] + shift[1], 60, CLICK_Y_MAX))
+        y = int(np.clip(st["click"][1] + shift[1], 60, y_max(x)))
         log.info("%s: finish: at view %d (%d features), shift (%.0f, %.0f) -> click %d at (%d, %d)", tag, m, nf,
                  shift[0], shift[1], st["i"], x, y)
         mana_wait(bot)
