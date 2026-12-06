@@ -851,6 +851,8 @@ def inventory_panel(bot: Controller, want_open: bool) -> bool:
 
 def _swap_to(bot: Controller, want: int, tries: int = 3) -> bool:
     """Press swap and read the set until it's `want`. False if it never is, or the tabs can't be read."""
+    if not bot.cfg["hotkeys"].get("swap_weapons"):
+        return False
     for _ in range(tries):
         bot.press(bot.cfg["hotkeys"]["swap_weapons"])
         bot.sleep(WARCRY_SWAP_S)
@@ -922,6 +924,9 @@ def ensure_main_weapons(bot: Controller) -> None:
     if not getattr(bot, "weapons_dirty", True):
         return
     hk = bot.cfg["hotkeys"]
+    if not hk.get("swap_weapons"):  # no swap key for this character (ThroatCutter: her F6 is the Loot Filter window)
+        bot.weapons_dirty = False
+        return
     inventory_panel(bot, True)
     bot.input.move(640, 600)
     bot.kill.sleep(0.15)

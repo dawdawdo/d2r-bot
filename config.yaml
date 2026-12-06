@@ -199,6 +199,9 @@ profiles:
       attack: dragon_talon
       buffs: [fade, burst_of_speed]
       warcries: []                   # BC/BO sit on her swap set, and her weapon swap is Mouse 4/5 (not F6): not wired yet
+      main_weapon_set: 1             # her claws are on tab I (save: weapon_switch 0; the 21:25 run read set 1)
+      swap_weapons: null             # NEVER F6 for her: her F6 opens the Loot Filter window (21:25: it sat over the town,
+                                     #   every walk click went into it; the filter file was untouched)
     inventory: {protected: [[0, 0, 10, 4]]}  # her whole inventory (charms, cube, tomes) until a run has seen it
     # Stephen 12-05 20:40: "it takes a lot of mana to teleport - more than she has": mana potions below 45 % (the guard
     # drinks blue first), a belt of mostly mana, and no hop below 10 % (wait up to 10 s for 40 %: nav.mana_wait)
