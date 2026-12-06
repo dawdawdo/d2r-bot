@@ -529,19 +529,52 @@ def route_parts(folder: Path = ROUTE_DIR) -> tuple[list[dict], list[dict], dict]
     return steps[:k], [st for st in steps[k:] if st["button"] == "right"], feats
 
 
-def still_views(route: list[dict], feats: dict) -> list[bool]:
+OVERLAY_SCENE_MIN = 12  # floor features agreeing on a shift: enough to use them instead of the automap strokes'
+
+
+def scene_only(f: np.ndarray) -> np.ndarray:
+    """The frame without the automap overlay's strokes (light, unsaturated lines) and the HUD: the floor's features."""
+    g = f.astype(np.int16)
+    hi, lo = g.max(axis=2), g.min(axis=2)
+    ov = cv2.dilate(((hi - lo < 22) & (hi > 60)).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    out = f.copy()
+    out[ov] = 0
+    out[600:] = 0
+    return out
+
+
+def true_shift(r, scene_a, scene_b, gain: float, max_shift: float | None = None):
+    """A shift read with the automap overlay up (orb_shift's (shift, n), or None), corrected. The overlay is drawn at
+    map scale around her, so it moves 1/gain of the floor (~1/8): in the dark halls its strokes outnumber the floor's
+    features and the shift comes out ~8x short (12-05 21:03, ThroatCutter: all features said 17 px off his view 3, the
+    floor's alone 130 px; six pairs, ratio 7.4-8.5). The floor's own shift when enough of it agrees, else the
+    strokes' times gain. n stays the full match's count (the thresholds were set on it). gain 0: r unchanged."""
+    if not gain:
+        return r
+    if scene_a is not None and scene_b is not None:
+        rs = orb_shift(scene_a, scene_b, max_shift=None if max_shift is None else max_shift * gain)
+        if rs is not None and rs[1] >= OVERLAY_SCENE_MIN:
+            return rs[0], (r[1] if r is not None else rs[1])
+    if r is None:
+        return None
+    return r[0] * gain, r[1]
+
+
+def still_views(route: list[dict], feats: dict, scene: dict | None = None, gain: float = 0) -> list[bool]:
     """Per recorded click: True if his view after it shows him where he stood before it (the click didn't move him:
     hit while casting, or a target he couldn't reach). 12-04: his clicks 5 and 12."""
     out = [False]
     for a, b in zip(route, route[1:]):
         r = orb_shift(feats[a["i"]], feats[b["i"]])  # the best shift at any length: capped short, the repeated floor
+        if gain and scene is not None:
+            r = true_shift(r, scene.get(a["i"]), scene.get(b["i"]), gain)
         out.append(r is not None and r[1] >= CAST_FEATURES and float(np.hypot(*r[0])) < CAST_STILL)  # tiles lined up
     return out
 
 
 def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, record: Path | None = None,
                  parts: tuple | None = None, tag: str = "summoner teach", lost_max: int = TEACH_LOST,
-                 finish_lost: bool = False, engaged=None) -> dict:
+                 finish_lost: bool = False, engaged=None, overlay_gain: float = 0) -> dict:
     """The recorded teleports from the Arcane Sanctuary waypoint to the Summoner's platform. The map is the same every
     game (offline: the seed stays with the character), so a click made from where the route stood lands where it
     landed. Before each click: which of the route's next views ours matches best (and how far it's shifted) says where
@@ -556,12 +589,16 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     up three clicks from the end, its blind clicks right)."""
     folder = folder or route_dir()
     route, casts, feats = parts if parts is not None else route_parts(folder)
-    still = still_views(route, feats)
+    # overlay_gain: views with the automap up (Nihlathak's): shifts from the floor's features, else the strokes' x gain
+    gain = overlay_gain if folder is not None else 0
+    scene = {st["i"]: orb_features(scene_only(cv2.imread(str(folder / st["view"])))) for st in route} if gain else {}
+    still = still_views(route, feats, scene, gain)
     n = len(route)
     tp = bot.cfg["hotkeys"]["skills"]["teleport"]
     mine = []  # (click, full frame after it) of the clicks that moved her: her own route if she arrives
     frame = bot.capture.grab()
     prev = orb_features(frame)
+    prev_scene = orb_features(scene_only(frame)) if gain else None
     j, target, clicks, retries, stuck, lost, blocked = -1, -1, 0, 0, 0, 0, 0
     recenter_blocked = False  # the last click was the hop back onto the route and it didn't move her
     arrived, shift, nf = False, np.zeros(2), 0
@@ -579,6 +616,8 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
                 cands.append((r[1], m, r[0]))
         if cands:
             nf, m, shift = max(cands, key=lambda c: c[0])
+            if gain:
+                shift = true_shift((shift, nf), scene[route[m]["i"]], prev_scene, gain, TEACH_SHIFT)[0]
             while m + 1 < n and still[m + 1]:  # his views repeat where a click didn't move him: the last of them
                 m += 1
             j, how, lost = m, f"at view {m} ({nf} features)", 0
@@ -620,7 +659,8 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         clicks += 1
         frame = bot.capture.grab()
         cur = orb_features(frame)
-        mv = orb_shift(prev, cur)
+        cur_scene = orb_features(scene_only(frame)) if gain else None
+        mv = true_shift(orb_shift(prev, cur), prev_scene, cur_scene, gain)
         stayed = mv is not None and mv[1] >= CAST_FEATURES and float(np.hypot(*mv[0])) < CAST_STILL / 2
         stuck = stuck + 1 if stayed and nxt == target else (1 if stayed else 0)
         retries += stayed
@@ -635,6 +675,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             blocked, stuck, recenter_blocked = 0, 0, False
             frame = bot.capture.grab()
             cur = orb_features(frame)
+            cur_scene = orb_features(scene_only(frame)) if gain else None
         log.info("%s: %s, shift (%.0f, %.0f) -> click %s %s at (%d, %d); moved %s%s", tag, how, shift[0],
                  shift[1], st["i"], st["click"], x, y, "?" if mv is None else f"({mv[0][0]:.0f}, {mv[0][1]:.0f}) "
                  f"{mv[1]}", " - STAYED" if stayed else "")
@@ -642,12 +683,14 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             cv2.imwrite(str(shots / f"teach_{clicks:02d}_{st['i']:02d}.jpg"), cv2.resize(frame, None, fx=0.5, fy=0.5))
         if not stayed and isinstance(st["i"], int):
             mine.append(((x, y), frame))
-        prev = cur
+        prev, prev_scene = cur, cur_scene
     for _ in range(TEACH_FINISH if not arrived and (finish_lost or lost < lost_max) and blocked < TEACH_STAYED_MAX
                    else 0):
         # the last views didn't match within TEACH_SHIFT (12-04 21:16: at view 28 by dead reckoning, 0 features): a
         # wider look at the route's last views, and their click from wherever she is
-        prev = orb_features(bot.capture.grab())
+        frame = bot.capture.grab()
+        prev = orb_features(frame)
+        prev_scene = orb_features(scene_only(frame)) if gain else None
         cands, best = [], 0
         for m in range(max(0, n - 3), n):
             r = orb_shift(feats[route[m]["i"]], prev, max_shift=TEACH_FINISH_SHIFT, ratio=TEACH_AMBIGUOUS)
@@ -661,6 +704,8 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
                 continue
             break
         nf, m, shift = max(cands, key=lambda c: c[0])
+        if gain:
+            shift = true_shift((shift, nf), scene[route[m]["i"]], prev_scene, gain, TEACH_FINISH_SHIFT)[0]
         if m == n - 1:
             arrived = nf >= TEACH_ARRIVED
             log.info("%s: finish: at the last view (%d features, shift (%.0f, %.0f))", tag, nf, *shift)

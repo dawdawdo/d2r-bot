@@ -207,6 +207,7 @@ profiles:
     cube: {enabled: false}
     nihlathak:
       fight: mosaic                  # bot/nihlathak.MosaicFight: teleport next to him, charge up, Dragon Talon
+      overlay_gain: 8.0              # her views have the automap up: its strokes move ~1/8 of the floor (summoner.true_shift)
       lure: false
       safety: {potion_hp_pct: 70, potion_mp_pct: 45}
       fight_safety: {potion_hp_pct: 75, chicken_hp_pct: 45}  # ~1,000+ life, but Corpse Explosion bursts are big

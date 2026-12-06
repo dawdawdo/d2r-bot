@@ -727,8 +727,9 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     k = mark_from(folder, parts[0])
     if k is not None:  # the route only until the stairs' mark shows, then the mark (15:51: 5,300 px in 13 hops)
         parts, record = (parts[0][:k + 1], parts[1], parts[2]), None
+    gain = ncfg.get("overlay_gain", 0)  # ThroatCutter: shifts read with the automap up, corrected (summoner.true_shift)
     t0 = teach_replay(bot, folder, shots=_sub(shots, "leg0"), record=record, parts=parts, tag="nihlathak leg 0",
-                      engaged=engaged)
+                      engaged=engaged, overlay_gain=gain)
     if k is not None and not t0["arrived"]:
         bot.save_failure("nihlathak_leg0_lost")
     if k is not None or not (t0["arrived"] and take_stairs(bot, t0["aim"][0])):
@@ -743,7 +744,7 @@ def run(bot, limit: float = NIH_LIMIT, shots: Path | None = None, fight: bool = 
     automap_on(bot, look=0.6)
     folder, parts, record = leg_parts(1, route)
     t1 = teach_replay(bot, folder, shots=_sub(shots, "leg1"), record=record, parts=parts, tag="nihlathak leg 1",
-                      lost_max=4, finish_lost=True, engaged=engaged)
+                      lost_max=4, finish_lost=True, engaged=engaged, overlay_gain=gain)
     clicks = t0["clicks"] + t1["clicks"]
     if not t1["arrived"]:  # no fight in the wrong place (the Summoner's 12-04 lesson)
         bot.save_failure("nihlathak_leg1_lost")
