@@ -488,55 +488,79 @@ class NihlathakFight(TeachFight):
         return False
 
 
-MOSAIC_CHARGES = ("claws_of_thunder", "blades_of_ice", "phoenix_strike")  # charge-up skills (hotkeys.skills names)
+# ThroatCutter's fight, Stephen's way (12-05 22:10): "I use fade and charge up all six skills and just plow through the
+# whole pack with dragon talon until he's dead. There are sometimes some life pool dips but life tap keeps her pretty safe."
+MOSAIC_CHARGES = ("claws_of_thunder", "blades_of_ice", "phoenix_strike", "fists_of_fire", "cobra_strike",
+                  "tiger_strike")  # all six charge-up skills (hotkeys.skills names); config nihlathak.charges overrides
 MOSAIC_HITS = 3          # hits per charge-up skill (3 charges each)
-MOSAIC_RECHARGE_S = 8.0  # charge again this often: two Mosaics keep most charges through the kicks, this is insurance
-MOSAIC_KICKS = 3         # Dragon Talon clicks between looks for his bar
-MOSAIC_REACH = 160       # px from her: farther than this, teleport next to him first
-MOSAIC_LAND = 70         # ... to a point this far short of him
+MOSAIC_RECHARGE_S = 25.0  # charge again this often: two Mosaics keep the charges through the kicks; this is insurance
+MOSAIC_KICKS = 3         # Dragon Talon clicks between looks
+MOSAIC_REACH = 160       # px from her: a target farther than this, teleport next to it first
+MOSAIC_LAND = 70         # ... to a point this far short of it
 MOSAIC_GAP = 0.32        # s between melee clicks (one attack each)
 
 
 CLEAR_RING = [(0, -50), (50, -25), (60, 20), (0, 50), (-60, 20), (-50, -25), (0, -100), (100, -40), (100, 50),
               (-100, 50), (-100, -40)]  # hover offsets around her for a monster's bar (a red life bar: not the merc)
+OUTER_RING = [(0, -160), (140, -90), (170, 20), (110, 120), (-110, 120), (-170, 20), (-140, -90)]
 CLEAR_S = 10.0  # s at most per melee_clear
 
 
-def melee_clear(bot, max_s: float = CLEAR_S) -> int:
-    """ThroatCutter on the route, hops cancelled by hits: fight what's around her. Hover a ring around her for a
-    monster's bar, charge up on it and Dragon Talon it; until two looks in a row find none or max_s. Kicks made."""
+def _charges(bot) -> tuple:
+    return tuple(bot.cfg.get("nihlathak", {}).get("charges", MOSAIC_CHARGES))
+
+
+def _melee(bot, skill: str, x: float, y: float, n: int) -> None:
+    """Select `skill`, then n right clicks at (x, y): one attack each on what's under the cursor."""
+    bot.press(bot.cfg["hotkeys"]["skills"][skill])
+    bot.kill.sleep(0.12)  # the skill must be up before the click (a click that beats it teleports: 12-05 16:31)
+    for _ in range(n):
+        bot.click(int(np.clip(x, 40, 1240)), int(np.clip(y, 60, 600)), "right", hover=0)
+        bot.sleep(MOSAIC_GAP)
+
+
+def charge_up(bot, x: float, y: float, force: bool = False) -> bool:
+    """All six charges on whatever stands at (x, y), unless done in the last MOSAIC_RECHARGE_S (bot.charged_at, shared
+    by the route's clears and the fight). True if it charged."""
+    if not force and time.time() - getattr(bot, "charged_at", 0.0) < MOSAIC_RECHARGE_S:
+        return False
+    for skill in _charges(bot):
+        _melee(bot, skill, x, y, MOSAIC_HITS)
+    bot.charged_at = time.time()
+    return True
+
+
+def monster_near(bot, rings=(CLEAR_RING, OUTER_RING), is_boss=None) -> tuple[int, int, bool, float] | None:
+    """Hover rings around her for a monster's bar: (x, y, is_him, life) of the first one (him if `is_boss` says so)."""
     from .vision.namebar import name_bar
 
+    for ring in rings:
+        for dx, dy in ring:
+            x, y = CENTER[0] + dx, CENTER[1] + dy
+            bot.input.move(x, y)
+            bot.kill.sleep(0.05)
+            f = bot.capture.grab()
+            nb = name_bar(f)
+            if nb is not None:
+                return x, y, bool(is_boss and is_boss(f, nb)), float(nb["life"])
+    return None
+
+
+def melee_clear(bot, max_s: float = CLEAR_S) -> int:
+    """ThroatCutter on the route, losing life: fight what's around her (Stephen's way: charged up, Dragon Talon) until
+    two looks in a row find no monster or max_s. Kicks made."""
     sk = bot.cfg["hotkeys"]["skills"]
-    t0, empty, kicks, charged = time.time(), 0, 0, 0.0
-
-    def hit(skill: str, x: int, y: int, n: int) -> None:
-        bot.press(sk[skill])
-        bot.kill.sleep(0.12)
-        for _ in range(n):
-            bot.click(x, y, "right", hover=0)
-            bot.sleep(MOSAIC_GAP)
-
+    t0, empty, kicks = time.time(), 0, 0
     try:
         while time.time() - t0 < max_s and empty < 2:
             bot.check()
-            target = None
-            for dx, dy in CLEAR_RING:
-                x, y = CENTER[0] + dx, CENTER[1] + dy
-                bot.input.move(x, y)
-                bot.kill.sleep(0.05)
-                if name_bar(bot.capture.grab()) is not None:
-                    target = (x, y)
-                    break
-            if target is None:
+            m = monster_near(bot, (CLEAR_RING,))
+            if m is None:
                 empty += 1
                 continue
             empty = 0
-            if time.time() - charged > MOSAIC_RECHARGE_S:
-                for skill in MOSAIC_CHARGES:
-                    hit(skill, *target, 2)
-                charged = time.time()
-            hit("dragon_talon", *target, MOSAIC_KICKS)
+            charge_up(bot, m[0], m[1])
+            _melee(bot, "dragon_talon", m[0], m[1], MOSAIC_KICKS)
             kicks += MOSAIC_KICKS
     finally:
         bot.press(sk["teleport"])
@@ -546,55 +570,43 @@ def melee_clear(bot, max_s: float = CLEAR_S) -> int:
 
 
 class MosaicFight(NihlathakFight):
-    """ThroatCutter (two Mosaics, Stephen's build): find his bar (his pack's spot in Stephen's last view, then the
-    sweep), teleport next to him, charge up (Claws of Thunder, Blades of Ice, Phoenix Strike: MOSAIC_HITS hits each on
-    him or whatever stands by him), then Dragon Talon kicks at him release them all; the releases are area damage, so
-    his Ice Spawns go too. His bar is read the Blizzaga fight's way (the cursor is on him after each kick); she walks
-    up to him as she hits, so the look also covers the points between him and her."""
+    """ThroatCutter at his spot, Stephen's way: Fade, all six charges, then Dragon Talon through the whole pack until
+    he's dead. No standing still to look for him (12-05 22:00: a 10 s sweep for his bar in the middle of his pack,
+    64 -> 30 % in ~3 s; her Life Tap only works while she hits): every look is a hover between kicks. Targets: his bar
+    where it was last seen, else the nearest monster around her, else a teleport toward his spot. His bar under the
+    cursor after a kick says his life. Over when his bar reads empty, or when he was seen hurt and is gone, or when
+    nothing is left around her and a full sweep doesn't find him."""
 
-    def _hit(self, skill: str, x: float, y: float, n: int) -> None:
-        bot = self.bot
-        bot.press(self.sk[skill])
-        bot.kill.sleep(0.12)  # the skill must be up before the click (a click that beats it teleports: 12-05 16:31)
-        for _ in range(n):
-            bot.click(int(np.clip(x, 40, 1240)), int(np.clip(y, 60, 600)), "right", hover=0)
-            bot.sleep(MOSAIC_GAP)
-
-    def _to_him(self, tx: float, ty: float) -> tuple[float, float]:
-        """Teleport to MOSAIC_LAND px short of him; where he is on screen after it (the view follows her)."""
+    def _to(self, x: float, y: float) -> tuple[float, float]:
+        """Teleport to MOSAIC_LAND px short of (x, y) if it's beyond reach; where (x, y) is on screen after."""
         from .nav import TP_SETTLE, frame_lag
 
         bot = self.bot
-        dx, dy = tx - CENTER[0], ty - CENTER[1]
+        dx, dy = x - CENTER[0], y - CENTER[1]
         d = float(np.hypot(dx, dy))
         if d <= MOSAIC_REACH:
-            return tx, ty
+            return x, y
         k = (d - MOSAIC_LAND) / d
         bot.press(self.sk["teleport"])
         bot.kill.sleep(0.12)
         bot.click(int(np.clip(CENTER[0] + dx * k, 40, 1240)), int(np.clip(CENTER[1] + dy * k, 60, 600)), "right",
                   hover=0)
         bot.sleep(TP_SETTLE + frame_lag(bot) + 0.1)
-        self.say(f"nihlathak: teleported next to him ({d:.0f} px away)")
         return CENTER[0] + dx * MOSAIC_LAND / d, CENTER[1] + dy * MOSAIC_LAND / d
 
-    def _near(self, tx: float, ty: float) -> list:
-        """Hover points between him and her (she closes in as she hits) and around her."""
-        mx, my = 0.5 * (tx + CENTER[0]), 0.5 * (ty + CENTER[1])
-        return [(mx, my), (CENTER[0] + 50, CENTER[1] - 30), (CENTER[0] - 50, CENTER[1] - 30),
-                (CENTER[0], CENTER[1] - 60), (CENTER[0] + 45, CENTER[1] + 25), (CENTER[0] - 45, CENTER[1] + 25)]
-
     def kill(self, limit: float = NIH_LIMIT) -> bool:
+        from .town import cast_buffs
+
         bot, sk = self.bot, self.sk
         t0 = snap_at = time.time()
         tx, ty = (float(np.median([a[0] for a in self.aim])), float(np.median([a[1] for a in self.aim]))) \
             if self.aim else CENTER
         out = ROOT / "logs" / "nihlathak" / "fights" / time.strftime("%m%d-%H%M%S")
         out.mkdir(parents=True, exist_ok=True)
-        misses, kicks, seen, quiet, charged_at = 0, 0, False, 0, 0.0
+        kicks, empty, seen = 0, 0, False
         self.her_at = 0.0
         self.last = (int(tx), int(ty))
-        hit = self._look(tx, ty, list(self.aim)) or self._sweep_for_him()
+        cast_buffs(bot)  # Fade (and Burst of Speed) fresh for the fight
         try:
             while time.time() - t0 < limit:
                 bot.check()
@@ -602,49 +614,44 @@ class MosaicFight(NihlathakFight):
                     cv2.imwrite(str(out / f"{time.time() - t0:04.1f}_hp{bot.hp or 0:.0f}.jpg"),
                                 cv2.resize(bot.capture.grab(), None, fx=0.5, fy=0.5))
                     snap_at = time.time()
-                if hit is not None:
-                    tx, ty, life = hit
-                    self.last, self.life, self.her_at, seen, misses, quiet = (tx, ty), life, time.time(), True, 0, 0
+                m = monster_near(bot, is_boss=self.is_boss)
+                if m is None and not seen and float(np.hypot(tx - CENTER[0], ty - CENTER[1])) > MOSAIC_REACH:
+                    tx, ty = self._to(tx, ty)  # nothing on her yet: on toward his spot
+                    continue
+                if m is None:
+                    empty += 1
+                    if seen and self.life <= NIH_DEAD_LIFE and empty >= 2 or empty >= 3 and kicks >= NIH_QUIET_CASTS:
+                        hit = self._sweep_for_him()
+                        if hit is None:
+                            if seen and self.life <= NIH_DEAD_LIFE:
+                                self.seen_dead = True
+                                self.say(f"nihlathak: his bar last read {self.life:.2f}, nothing left around her and "
+                                         f"none in a full sweep: dead ({kicks} kicks)")
+                                return True
+                            self.cleared = True
+                            self.say(f"nihlathak: nothing left around her ({kicks} kicks"
+                                     f"{'' if seen else ', his bar never read'}), none in a full sweep: over")
+                            return False
+                        m = (hit[0], hit[1], True, hit[2])
+                    else:
+                        continue
+                empty = 0
+                x, y, him, life = m
+                if him:
+                    tx, ty, seen = x, y, True
+                    self.last, self.life, self.her_at = (int(x), int(y)), life, time.time()
                     if life <= 0.0:
                         self.seen_dead = True
-                        self.say("nihlathak: his bar is empty: dead")
+                        self.say(f"nihlathak: his bar is empty: dead ({kicks} kicks)")
                         return True
-                if seen or hit is not None:
-                    tx, ty = self._to_him(tx, ty)
-                if time.time() - charged_at > MOSAIC_RECHARGE_S:
-                    for skill in MOSAIC_CHARGES:
-                        self._hit(skill, tx, ty, MOSAIC_HITS)
-                    charged_at = time.time()
-                self._hit("dragon_talon", tx, ty, MOSAIC_KICKS)
+                x, y = self._to(x, y)
+                charge_up(bot, x, y)
+                _melee(bot, "dragon_talon", x, y, MOSAIC_KICKS)
                 kicks += MOSAIC_KICKS
-                self.bars = 0
-                hit = self._look(tx, ty, self._near(tx, ty))
-                if hit is not None:
-                    continue
-                misses += 1
-                quiet = quiet + 1 if self.bars == 0 else 0
-                if quiet >= NIH_QUIET and kicks >= NIH_QUIET_CASTS:
-                    hit = self._sweep_for_him()  # (Imp Teleport: gone from her side isn't dead)
-                    if hit is None:
-                        self.cleared = True
-                        self.say(f"nihlathak: nothing alive by her for {quiet} looks ({kicks} kicks)"
-                                 f"{'' if seen else ', his bar never read'}, none in a full sweep: the fight is over")
-                        return False
-                elif seen and self.life <= NIH_DEAD_LIFE and misses >= NIH_GONE:
-                    hit = self._sweep_for_him()
-                    if hit is None:
-                        self.seen_dead = True
-                        self.say(f"nihlathak: his bar last read {self.life:.2f}, gone for {misses} looks and from a "
-                                 f"full sweep: dead")
-                        return True
-                elif misses % NIH_WIDE_EVERY == 0:
-                    hit = self._sweep_for_him()
-                    if hit is None and not seen and misses >= 3 * NIH_WIDE_EVERY:
-                        self.say(f"nihlathak: never seen in {time.time() - t0:.0f} s")
-                        return False
-                if kicks % 9 == 0:
-                    self.say(f"nihlathak: kick {kicks}: his life {self.life:.2f} (seen {time.time() - self.her_at:.0f} s "
-                             f"ago), HP {bot.hp} MP {bot.mp}")
+                if kicks % 12 == 0:
+                    self.say(f"nihlathak: kick {kicks}: his life {self.life:.2f} "
+                             f"({'seen ' + format(time.time() - self.her_at, '.0f') + ' s ago' if seen else 'not seen'}),"
+                             f" HP {bot.hp} MP {bot.mp}")
         finally:
             bot.press(sk["teleport"])
             bot.input.move(1270, 590)

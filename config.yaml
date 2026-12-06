@@ -209,7 +209,9 @@ profiles:
     belt: {antidote_cols: 0, fill: mana}
     cube: {enabled: false}
     nihlathak:
-      fight: mosaic                  # bot/nihlathak.MosaicFight: teleport next to him, charge up, Dragon Talon
+      fight: mosaic                  # bot/nihlathak.MosaicFight, Stephen's way (22:10): Fade, all six charges, then Dragon
+                                     #   Talon through the whole pack until he's dead (her Life Tap keeps her up while she hits)
+      fight_s: 75                    # the whole pack, not just him
       overlay_gain: 8.0              # her views have the automap up: its strokes move ~1/8 of the floor (summoner.true_shift)
       lure: false
       # the route too: 12-05 21:17 a Temple Guard pack (Lightning Enchanted game) took her 58 -> 16 % in ~1.3 s

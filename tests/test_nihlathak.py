@@ -43,7 +43,8 @@ def test_throatcutter_legs_and_ready():
     assert [st["i"] for st in steps] == list(range(24, 32)) and len(casts) == 5
     assert all(len(c["click"]) == 2 for c in casts)
     folder, parts, record = N.leg_parts(1, "throatcutter_hell")
-    assert folder == his and record.parent.name == "nihlathak_route_bot" and "throatcutter_hell" in str(record)
+    assert "throatcutter_hell" in str(folder)  # Stephen's recording, or her own run of it once one arrived (22:00)
+    assert (folder == his and record.parent.name == "nihlathak_route_bot") or (record is None and folder.name == "leg1")
     assert N.ready("throatcutter_hell") and N.ready()
     assert Nihlathak.ready(load_config())
 
