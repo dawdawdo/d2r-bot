@@ -1,0 +1,653 @@
+{
+ "steps": [
+  {
+   "i": 0,
+   "t": 13.14,
+   "button": "right",
+   "click": [
+    781,
+    543
+   ],
+   "from": [
+    0.0,
+    0.0
+   ],
+   "pos": [
+    -6.6,
+    -0.6
+   ],
+   "resp": 0.452,
+   "lost": false,
+   "view": "views/000.jpg"
+  },
+  {
+   "i": 1,
+   "t": 13.56,
+   "button": "right",
+   "click": [
+    1038,
+    540
+   ],
+   "from": [
+    -6.6,
+    -0.6
+   ],
+   "pos": [
+    146.9,
+    191.4
+   ],
+   "resp": 0.0,
+   "lost": false,
+   "view": "views/001.jpg",
+   "held": true
+  },
+  {
+   "i": 2,
+   "t": 15.38,
+   "button": "right",
+   "click": [
+    321,
+    606
+   ],
+   "from": [
+    146.9,
+    191.4
+   ],
+   "pos": [
+    127.6,
+    219.8
+   ],
+   "resp": 0.0,
+   "lost": false,
+   "view": "views/002.jpg"
+  },
+  {
+   "i": 3,
+   "t": 16.12,
+   "button": "right",
+   "click": [
+    84,
+    512
+   ],
+   "from": [
+    127.6,
+    219.8
+   ],
+   "pos": [
+    49.8,
+    234.4
+   ],
+   "resp": 0.038,
+   "lost": false,
+   "view": "views/003.jpg"
+  },
+  {
+   "i": 4,
+   "t": 17.24,
+   "button": "right",
+   "click": [
+    326,
+    528
+   ],
+   "from": [
+    49.8,
+    234.4
+   ],
+   "pos": [
+    -276.1,
+    455.6
+   ],
+   "resp": 0.034,
+   "lost": false,
+   "view": "views/004.jpg"
+  },
+  {
+   "i": 5,
+   "t": 17.95,
+   "button": "right",
+   "click": [
+    1043,
+    487
+   ],
+   "from": [
+    -276.1,
+    455.6
+   ],
+   "pos": [
+    -276.1,
+    455.3
+   ],
+   "resp": 0.03,
+   "lost": false,
+   "view": "views/005.jpg"
+  },
+  {
+   "i": 6,
+   "t": 18.67,
+   "button": "right",
+   "click": [
+    1056,
+    492
+   ],
+   "from": [
+    -276.1,
+    455.3
+   ],
+   "pos": [
+    30.5,
+    589.1
+   ],
+   "resp": 0.02,
+   "lost": false,
+   "view": "views/006.jpg"
+  },
+  {
+   "i": 7,
+   "t": 19.41,
+   "button": "right",
+   "click": [
+    1117,
+    445
+   ],
+   "from": [
+    30.5,
+    589.1
+   ],
+   "pos": [
+    1621.3,
+    -486.1
+   ],
+   "resp": 0.154,
+   "lost": false,
+   "view": "views/007.jpg"
+  },
+  {
+   "i": 8,
+   "t": 20.2,
+   "button": "right",
+   "click": [
+    1117,
+    445
+   ],
+   "from": [
+    1621.3,
+    -486.1
+   ],
+   "pos": [
+    1621.3,
+    -486.1
+   ],
+   "resp": 0.043,
+   "lost": true,
+   "view": "views/008.jpg"
+  },
+  {
+   "i": 9,
+   "t": 20.94,
+   "button": "right",
+   "click": [
+    970,
+    365
+   ],
+   "from": [
+    1621.3,
+    -486.1
+   ],
+   "pos": [
+    1621.3,
+    -486.1
+   ],
+   "resp": 0.046,
+   "lost": true,
+   "view": "views/009.jpg"
+  },
+  {
+   "i": 10,
+   "t": 21.58,
+   "button": "right",
+   "click": [
+    1184,
+    348
+   ],
+   "from": [
+    1621.3,
+    -486.1
+   ],
+   "pos": [
+    1621.3,
+    -486.1
+   ],
+   "resp": 0.066,
+   "lost": true,
+   "view": "views/010.jpg"
+  },
+  {
+   "i": 11,
+   "t": 22.27,
+   "button": "right",
+   "click": [
+    1170,
+    366
+   ],
+   "from": [
+    1621.3,
+    -486.1
+   ],
+   "pos": [
+    1621.3,
+    -486.1
+   ],
+   "resp": 0.015,
+   "lost": true,
+   "view": "views/011.jpg"
+  },
+  {
+   "i": 12,
+   "t": 22.94,
+   "button": "right",
+   "click": [
+    1132,
+    379
+   ],
+   "from": [
+    1621.3,
+    -486.1
+   ],
+   "pos": [
+    1621.3,
+    -486.1
+   ],
+   "resp": 0.028,
+   "lost": true,
+   "view": "views/012.jpg"
+  },
+  {
+   "i": 13,
+   "t": 23.61,
+   "button": "right",
+   "click": [
+    1102,
+    383
+   ],
+   "from": [
+    1621.3,
+    -486.1
+   ],
+   "pos": [
+    3695.4,
+    1240.0
+   ],
+   "resp": 0.085,
+   "lost": false,
+   "view": "views/013.jpg"
+  },
+  {
+   "i": 14,
+   "t": 24.36,
+   "button": "right",
+   "click": [
+    1102,
+    383
+   ],
+   "from": [
+    3695.4,
+    1240.0
+   ],
+   "pos": [
+    3688.9,
+    1232.0
+   ],
+   "resp": 0.156,
+   "lost": false,
+   "view": "views/014.jpg"
+  },
+  {
+   "i": 15,
+   "t": 24.81,
+   "button": "right",
+   "click": [
+    992,
+    483
+   ],
+   "from": [
+    3688.9,
+    1232.0
+   ],
+   "pos": [
+    3686.7,
+    1228.9
+   ],
+   "resp": 0.107,
+   "lost": false,
+   "view": "views/015.jpg"
+  },
+  {
+   "i": 16,
+   "t": 26.09,
+   "button": "right",
+   "click": [
+    1154,
+    409
+   ],
+   "from": [
+    3686.7,
+    1228.9
+   ],
+   "pos": [
+    3679.8,
+    1237.3
+   ],
+   "resp": 0.153,
+   "lost": false,
+   "view": "views/016.jpg"
+  },
+  {
+   "i": 17,
+   "t": 26.77,
+   "button": "right",
+   "click": [
+    1222,
+    399
+   ],
+   "from": [
+    3679.8,
+    1237.3
+   ],
+   "pos": [
+    3764.3,
+    1254.9
+   ],
+   "resp": 0.0,
+   "lost": false,
+   "view": "views/017.jpg"
+  },
+  {
+   "i": 18,
+   "t": 27.47,
+   "button": "right",
+   "click": [
+    1167,
+    278
+   ],
+   "from": [
+    3764.3,
+    1254.9
+   ],
+   "pos": [
+    3840.6,
+    1260.4
+   ],
+   "resp": 0.015,
+   "lost": false,
+   "view": "views/018.jpg"
+  },
+  {
+   "i": 19,
+   "t": 28.19,
+   "button": "right",
+   "click": [
+    1167,
+    278
+   ],
+   "from": [
+    3840.6,
+    1260.4
+   ],
+   "pos": [
+    3961.0,
+    1234.1
+   ],
+   "resp": 0.0,
+   "lost": false,
+   "view": "views/019.jpg"
+  },
+  {
+   "i": 20,
+   "t": 28.88,
+   "button": "right",
+   "click": [
+    1142,
+    302
+   ],
+   "from": [
+    3961.0,
+    1234.1
+   ],
+   "pos": [
+    2834.5,
+    -178.3
+   ],
+   "resp": 0.211,
+   "lost": false,
+   "view": "views/020.jpg"
+  },
+  {
+   "i": 21,
+   "t": 29.61,
+   "button": "right",
+   "click": [
+    1100,
+    323
+   ],
+   "from": [
+    2834.5,
+    -178.3
+   ],
+   "pos": [
+    2894.9,
+    -180.0
+   ],
+   "resp": 0.057,
+   "lost": false,
+   "view": "views/021.jpg"
+  },
+  {
+   "i": 22,
+   "t": 30.61,
+   "button": "right",
+   "click": [
+    1080,
+    321
+   ],
+   "from": [
+    2894.9,
+    -180.0
+   ],
+   "pos": [
+    2891.4,
+    -175.4
+   ],
+   "resp": 0.254,
+   "lost": false,
+   "view": "views/022.jpg"
+  },
+  {
+   "i": 23,
+   "t": 31.92,
+   "button": "left",
+   "click": [
+    742,
+    314
+   ],
+   "from": [
+    2891.4,
+    -175.4
+   ],
+   "pos": [
+    2891.4,
+    -175.4
+   ],
+   "resp": 0.064,
+   "lost": true,
+   "view": "views/023.jpg"
+  },
+  {
+   "i": 24,
+   "t": 38.25,
+   "button": "right",
+   "click": [
+    1119,
+    62
+   ],
+   "from": [
+    0.0,
+    0.0
+   ],
+   "pos": [
+    -13.8,
+    3.3
+   ],
+   "resp": 0.388,
+   "lost": false,
+   "view": "views/024.jpg",
+   "leg": 1
+  },
+  {
+   "i": 25,
+   "t": 38.86,
+   "button": "right",
+   "click": [
+    1119,
+    62
+   ],
+   "from": [
+    -13.8,
+    3.3
+   ],
+   "pos": [
+    580.0,
+    -393.4
+   ],
+   "resp": 0.141,
+   "lost": false,
+   "view": "views/025.jpg",
+   "leg": 1
+  },
+  {
+   "i": 26,
+   "t": 39.67,
+   "button": "right",
+   "click": [
+    1119,
+    62
+   ],
+   "from": [
+    580.0,
+    -393.4
+   ],
+   "pos": [
+    690.2,
+    -458.2
+   ],
+   "resp": 0.056,
+   "lost": false,
+   "view": "views/026.jpg",
+   "leg": 1
+  },
+  {
+   "i": 27,
+   "t": 40.49,
+   "button": "right",
+   "click": [
+    1119,
+    62
+   ],
+   "from": [
+    690.2,
+    -458.2
+   ],
+   "pos": [
+    750.3,
+    -492.8
+   ],
+   "resp": 0.068,
+   "lost": false,
+   "view": "views/027.jpg",
+   "leg": 1
+  },
+  {
+   "i": 28,
+   "t": 41.41,
+   "button": "right",
+   "click": [
+    1119,
+    62
+   ],
+   "from": [
+    750.3,
+    -492.8
+   ],
+   "pos": [
+    749.0,
+    -494.9
+   ],
+   "resp": 0.224,
+   "lost": false,
+   "view": "views/028.jpg",
+   "leg": 1
+  },
+  {
+   "i": 29,
+   "t": 42.14,
+   "button": "right",
+   "click": [
+    1148,
+    139
+   ],
+   "from": [
+    749.0,
+    -494.9
+   ],
+   "pos": [
+    749.0,
+    -494.9
+   ],
+   "resp": 0.078,
+   "lost": true,
+   "view": "views/029.jpg",
+   "leg": 1
+  },
+  {
+   "i": 30,
+   "t": 43.12,
+   "button": "right",
+   "click": [
+    1113,
+    260
+   ],
+   "from": [
+    749.0,
+    -494.9
+   ],
+   "pos": [
+    749.0,
+    -494.9
+   ],
+   "resp": 0.067,
+   "lost": true,
+   "view": "views/030.jpg",
+   "leg": 1
+  },
+  {
+   "i": 31,
+   "t": 44.33,
+   "button": "right",
+   "click": [
+    1107,
+    370
+   ],
+   "from": [
+    749.0,
+    -494.9
+   ],
+   "pos": [
+    749.0,
+    -494.9
+   ],
+   "resp": 0.0,
+   "lost": true,
+   "view": "views/031.jpg",
+   "leg": 1
+  }
+ ]
+}
