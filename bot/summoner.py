@@ -248,8 +248,10 @@ def run(bot, limit: float = 150) -> dict:
 # --- Stephen's recorded route (tools/record_route.py --summoner, 2026-12-03) --------------------------------------
 ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "summoner_route"
 CLICK_Y_MAX = 630  # his casts reached y 618 (above the centre HUD bar, which starts ~650): keep them, clamp lower ones
-GLOBE_Y_MAX = 575  # ... but the life / mana globes' frames rise higher at the sides (x < 380, x > 900): 12-05 21:12 a
-                   # click at (320, 624) landed on the life globe's angel 36 times and never teleported
+GLOBE_Y_MAX = 610  # ... but the life / mana globes' frames rise higher at the sides (x < 380, x > 900): 12-05 21:12 a
+                   # click at (320, 624) landed on the life globe's angel 36 times and never teleported, while
+                   # Stephen's own (321, 606) did teleport (575 made that click a hop back onto the route 19 times)
+HUD_OVER = 25      # px below that line before a shifted click counts as on the HUD (the hop back first)
 
 
 def y_max(x: float) -> int:
@@ -643,7 +645,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         st = route[nxt]
         x, y = st["click"][0] + shift[0], st["click"][1] + shift[1]
         off = not (20 <= x <= 1260 and 60 <= y <= y_max(x))
-        hud = not (20 <= x <= 1260) or y > y_max(x)  # clamped there it lands on the HUD / the edge: no teleport
+        hud = not (20 <= x <= 1260) or y > y_max(x) + HUD_OVER  # clamped there it lands on the HUD / edge: no teleport
         far = float(np.hypot(*shift)) > TEACH_RECENTER
         recenter = j >= 0 and not recenter_blocked and (
             (hud and float(np.hypot(*shift)) > 15) or (off and far) or (stuck and far))
