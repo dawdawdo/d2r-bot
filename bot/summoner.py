@@ -543,6 +543,8 @@ def route_parts(folder: Path = ROUTE_DIR) -> tuple[list[dict], list[dict], dict]
 
 
 OVERLAY_SCENE_MIN = 12  # floor features agreeing on a shift: enough to use them instead of the automap strokes'
+OVERLAY_MAX = 80.0      # px: the strokes move ~1/8 of a hop (~600 px at most): a longer shift is the floor's own
+ADVANCE_TOL = 120.0     # px: her offset from view m within this of his hop m -> m+1: she's at view m+1 (teach_replay)
 
 
 def scene_only(f: np.ndarray) -> np.ndarray:
@@ -570,6 +572,8 @@ def true_shift(r, scene_a, scene_b, gain: float, max_shift: float | None = None)
             return rs[0], (r[1] if r is not None else rs[1])
     if r is None:
         return None
+    if float(np.hypot(*r[0])) > OVERLAY_MAX:  # (21:36: his views 11 -> 12 read -537 px, the lit floor's; x8 = -4,298)
+        return r
     return r[0] * gain, r[1]
 
 
@@ -608,6 +612,15 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     scene = {st["i"]: orb_features(scene_only(cv2.imread(str(folder / st["view"])))) for st in route} if gain else {}
     still = still_views(route, feats, scene, gain)
     n = len(route)
+    # his hop from each view to the next (overlay_gain only): she can land where he did and still match only the view
+    # before it (21:35: his dark view 4, his pack in it, never matched; she was offset from view 3 by his hop 3 -> 4,
+    # (304, -150) vs his (328, -215), and made click 4 again and again)
+    hops = [None] * n
+    if gain:
+        for k in range(n - 1):
+            r = true_shift(orb_shift(feats[route[k]["i"]], feats[route[k + 1]["i"]]), scene[route[k]["i"]],
+                           scene[route[k + 1]["i"]], gain)
+            hops[k] = None if r is None or float(np.hypot(*r[0])) < 100 else r[0]
     tp = bot.cfg["hotkeys"]["skills"]["teleport"]
     mine = []  # (click, full frame after it) of the clicks that moved her: her own route if she arrives
     frame = bot.capture.grab()
@@ -641,6 +654,10 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             cands = ok
         if cands:
             nf, m, shift = max(cands, key=lambda c: c[0])
+            if m == target - 1 and hops[m] is not None and float(np.hypot(*(shift - hops[m]))) < ADVANCE_TOL:
+                log.info("%s: at view %d by his hop (offset %s from view %d, his hop %s)", tag, m + 1,
+                         np.round(shift).astype(int).tolist(), m, np.round(hops[m]).astype(int).tolist())
+                shift, m = shift - hops[m], m + 1
             while m + 1 < n and still[m + 1]:  # his views repeat where a click didn't move him: the last of them
                 m += 1
             j, how, lost = m, f"at view {m} ({nf} features)", 0
