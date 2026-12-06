@@ -74,3 +74,22 @@ def test_baal_ready_uses_smoked_maps(cfg, monkeypatch):
     smoked = cfg["profiles"]["Smoked"]["game"]["route"]  # smoked_hell until 12-03, smoked_nightmare since
     assert seen and all(r == smoked for r in seen)
     assert cfg["game"]["route"] != smoked
+
+
+def test_throatcutter_profile(monkeypatch):
+    """record_nihlathak.bat runs the recorder as her (D2R_CHARACTER): her own route folder, Hell, her name template."""
+    import cv2
+
+    from bot.lifecycle import find_character
+
+    monkeypatch.setenv("D2R_CHARACTER", "ThroatCutter")
+    c = load_config()
+    assert c["game"]["character"] == "ThroatCutter" and c["game"]["difficulty"] == "hell"
+    assert c["game"]["route"] == "throatcutter_hell"
+    sk = c["hotkeys"]["skills"]
+    assert sk["teleport"] == "s" and sk["dragon_talon"] == "a" and "blizzard" not in sk
+    assert c["hotkeys"]["attack"] in sk
+    assert c["inventory"]["protected"] == [[0, 0, 10, 4]]
+    menu = cv2.imread(str(ROOT / "fixtures" / "labeled" / "main_menu" / "main_menu_20261025-155155.png"))
+    assert find_character(menu, "ThroatCutter") == (1080, 140)
+    assert find_character(menu, "Blizzaga") == (1080, 79)

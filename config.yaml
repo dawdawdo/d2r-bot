@@ -186,6 +186,20 @@ profiles:
     cube: {enabled: false}           # Blizzaga's sessions cube the shared stash (his own cube sits in his inventory)
     belt: {antidote_cols: 0, fill: mana}  # 1 healing column, the rest mana: Enigma's teleports emptied his mana in
                                      # ~20 hops and the belt in 2 min (12-04, no Insight on his merc since 12-01)
+  ThroatCutter:        # Assassin lvl 94, Hell, Act 5 (save 12-05 09:20); dual Mosaic claws, Enigma for Teleport, Act 5 merc.
+    # Nihlathak with her next (Stephen 12-05 17:03): her own map seed, so her own recording (record_nihlathak.bat)
+    game: {route: throatcutter_hell, difficulty: hell}
+    hotkeys:
+      # from her save's hotkeys + ThroatCutter.key (12-05; not checked live yet): Skill 1-8 = q w e r a s d f, 9-12 = z x c v.
+      # (Royal Strike is Phoenix Strike's table name, Quickness is Burst of Speed's)
+      skills: {phoenix_strike: q, cobra_strike: w, blades_of_ice: e, claws_of_thunder: r, dragon_talon: a, teleport: s,
+               fists_of_fire: d, tiger_strike: f, fade: z, burst_of_speed: x, battle_command: c, battle_orders: v}
+      attack: dragon_talon
+      buffs: [fade, burst_of_speed]
+      warcries: []                   # BC/BO sit on her swap set, and her weapon swap is Mouse 4/5 (not F6): not wired yet
+    inventory: {protected: [[0, 0, 10, 4]]}  # her whole inventory (charms, cube, tomes) until a run has seen it
+    safety: {es_broken_mp_pct: 0}    # no Energy Shield
+    cube: {enabled: false}
 
 tunnels:               # Ancient Tunnels task (bot/tunnels.py)
   timeout_s: 420       # waypoint -> trap door -> farm; the run's deadline

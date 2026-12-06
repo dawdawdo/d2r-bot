@@ -6,7 +6,8 @@
   python tools/record_route.py --duriel --players 1    # town -> Canyon -> true tomb -> Duriel (or record_duriel.bat)
   python tools/record_route.py --tunnels               # Lost City WP -> Ancient Tunnels entrance (F9) -> the tunnels
   python tools/record_route.py --summoner --players 1  # Arcane Sanctuary WP -> the Summoner -> the kill (Blizzaga)
-  python tools/record_route.py --nihlathak --players 1  # Halls of Pain WP -> Halls of Vaught (F9) -> Nihlathak (Blizzaga)
+  python tools/record_route.py --nihlathak --players 1  # Halls of Pain WP -> Halls of Vaught (F9) -> Nihlathak
+  D2R_CHARACTER=ThroatCutter python tools/record_route.py --nihlathak --players 1  # another character (record_nihlathak.bat)
 
 --duriel records from the spawn, so his waypoint clicks are in it too. F9 on arriving in each new area (Canyon,
 tomb, Duriel's chamber): each area gets its own automap canvas.
@@ -51,9 +52,10 @@ TASKS = {2: "teleport to the Level 3 stairs and click them",
                      "first, use SINGLE right-clicks (don't hold the button), wait ~1 s for each teleport to land before "
                      "the next, and keep the automap OFF. At the Summoner just press F10 (no need to fight him)",
          "nihlathak": "teleport from the Halls of Pain waypoint to the stairs down to the Halls of Vaught and LEFT-click "
-                      "them. When the Halls of Vaught has loaded, press F9, then teleport to Nihlathak. As for the "
-                      "Summoner: DON'T walk, SINGLE right-clicks ~1 s apart (don't hold the button), automap OFF. "
-                      "When Nihlathak is on screen press F10 (no need to fight him)"}
+                      "them. When the Halls of Vaught has loaded, press F9, then teleport to Nihlathak. DON'T walk, "
+                      "SINGLE right-clicks ~1 s apart (don't hold the button), and keep the automap ON (the replay "
+                      "runs with it up and homes on the stairs' purple mark). When Nihlathak is on screen press F10 "
+                      "(no need to fight him)"}
 
 
 def start_duriel(bot, players) -> AutomapOdometer:
@@ -142,9 +144,10 @@ def main() -> int:
         clicks.start(rec.on_click, rec.on_release)
         task = ("duriel" if args.duriel else "tunnels" if args.tunnels else "summoner" if args.summoner else
                 "nihlathak" if args.nihlathak else args.level)
-        if teach and automap_shown(bot.capture.grab()):
+        if args.summoner and automap_shown(bot.capture.grab()):
             bot.press("tab")  # off: the replay matches views without the overlay (12-03: it fooled the matching)
-        print(f"\n*** YOUR TURN: {TASKS[task]}." + ("" if teach else " Keep the automap (Tab) on.") + "\n"
+        # Nihlathak keeps it up: his replay runs with the automap open (12-05: closed, the overlay views matched nothing)
+        print(f"\n*** YOUR TURN: {TASKS[task]}." + ("" if args.summoner else " Keep the automap (Tab) on.") + "\n"
               "*** Press F10 when you're done (or to give up). F12 = emergency stop.\n", flush=True)
         while not done.is_set():
             if legs and leg.is_set():
