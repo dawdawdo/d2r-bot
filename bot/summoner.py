@@ -21,7 +21,7 @@ import cv2
 import numpy as np
 
 from .config import ROOT
-from .nav import CENTER, TP_SETTLE, Odometer, frame_lag, in_play, mana_wait
+from .nav import CENTER, HOP_GAIN, TP_SETTLE, Odometer, frame_lag, in_play, mana_wait
 
 log = logging.getLogger(__name__)
 
@@ -544,7 +544,7 @@ def route_parts(folder: Path = ROUTE_DIR) -> tuple[list[dict], list[dict], dict]
 
 OVERLAY_SCENE_MIN = 12  # floor features agreeing on a shift: enough to use them instead of the automap strokes'
 OVERLAY_MAX = 80.0      # px: the strokes move ~1/8 of a hop (~600 px at most): a longer shift is the floor's own
-ADVANCE_TOL = 120.0     # px: her offset from view m within this of his hop m -> m+1: she's at view m+1 (teach_replay)
+ADVANCE_TOL = 150.0     # px: her offset from view m within this of his hop m -> m+1: she's at view m+1 (teach_replay)
 
 
 def scene_only(f: np.ndarray) -> np.ndarray:
@@ -615,12 +615,19 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     # his hop from each view to the next (overlay_gain only): she can land where he did and still match only the view
     # before it (21:35: his dark view 4, his pack in it, never matched; she was offset from view 3 by his hop 3 -> 4,
     # (304, -150) vs his (328, -215), and made click 4 again and again)
+    # A teleport lands where it's clicked, so his click predicts his hop too (21:48: his dark views 7 -> 8 read (-114,
+    # -33), she landed (-368, -140) from view 7 as his click (1117, 445) says, (-477, -115)): the measured hop when it
+    # agrees with the click's, else the click's
     hops = [None] * n
     if gain:
         for k in range(n - 1):
+            if still[k + 1]:
+                continue
+            by_click = -(np.asarray(route[k + 1]["click"], float) - np.asarray(CENTER, float)) / HOP_GAIN
             r = true_shift(orb_shift(feats[route[k]["i"]], feats[route[k + 1]["i"]]), scene[route[k]["i"]],
                            scene[route[k + 1]["i"]], gain)
-            hops[k] = None if r is None or float(np.hypot(*r[0])) < 100 else r[0]
+            hop = r[0] if r is not None and float(np.hypot(*(r[0] - by_click))) < 150 else by_click
+            hops[k] = hop if float(np.hypot(*hop)) >= 100 else None
     tp = bot.cfg["hotkeys"]["skills"]["teleport"]
     mine = []  # (click, full frame after it) of the clicks that moved her: her own route if she arrives
     frame = bot.capture.grab()
