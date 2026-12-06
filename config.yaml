@@ -219,8 +219,10 @@ profiles:
       # the route too: 12-05 21:17 a Temple Guard pack (Lightning Enchanted game) took her 58 -> 16 % in ~1.3 s
       # Stephen 22:10: "some life pool dips but life tap keeps her pretty safe": she fights through them (60 / 55 cut
       # every pack fight short: 23:21 out at 50 % two seconds into a Night Lord pack)
-      safety: {potion_hp_pct: 80, potion_mp_pct: 35, chicken_hp_pct: 50}
-      fight_safety: {potion_hp_pct: 75, chicken_hp_pct: 45}  # 1,316 life; Corpse Explosion bursts seen up to ~35 %
+      # 12-06 00:20 lower again (Stephen 12-05 23:35: deaths are OK for her): at 50 / 45, 3 of 4 runs chickened on the
+      # way (poison, Night Marauders); a death costs ~34k gold + XP
+      safety: {potion_hp_pct: 80, potion_mp_pct: 35, chicken_hp_pct: 35}
+      fight_safety: {potion_hp_pct: 75, chicken_hp_pct: 30}  # 1,316 life; Corpse Explosion bursts seen up to ~35 %
 
 tunnels:               # Ancient Tunnels task (bot/tunnels.py)
   timeout_s: 420       # waypoint -> trap door -> farm; the run's deadline
