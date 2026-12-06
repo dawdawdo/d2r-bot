@@ -1,0 +1,88 @@
+{
+ "steps": [
+  {
+   "i": 0,
+   "t": 0.0,
+   "button": "right",
+   "click": [
+    1183,
+    120
+   ],
+   "view": "views/000.jpg"
+  },
+  {
+   "i": 1,
+   "t": 1.0,
+   "button": "right",
+   "click": [
+    1126,
+    61
+   ],
+   "view": "views/001.jpg"
+  },
+  {
+   "i": 2,
+   "t": 2.0,
+   "button": "right",
+   "click": [
+    1260,
+    60
+   ],
+   "view": "views/002.jpg"
+  },
+  {
+   "i": 3,
+   "t": 3.0,
+   "button": "right",
+   "click": [
+    805,
+    286
+   ],
+   "view": "views/003.jpg"
+  },
+  {
+   "i": 4,
+   "t": 4.0,
+   "button": "right",
+   "click": [
+    1148,
+    139
+   ],
+   "view": "views/004.jpg"
+  },
+  {
+   "i": 5,
+   "t": 5.0,
+   "button": "right",
+   "click": [
+    1079,
+    196
+   ],
+   "view": "views/005.jpg"
+  }
+ ],
+ "aim": [
+  [
+   1240,
+   187
+  ],
+  [
+   1240,
+   142
+  ],
+  [
+   1240,
+   207
+  ],
+  [
+   1240,
+   172
+  ],
+  [
+   1240,
+   157
+  ]
+ ],
+ "from": "nihlathak_route",
+ "made": "2026-12-05 22:00"
+}
