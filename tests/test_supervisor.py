@@ -186,3 +186,13 @@ def test_start_drops_the_plan(sup):
     sv.write_desired(run=True, tasks="summoner", plan=sv.parse_plan("summoner:pk2=12", "lk"))
     sv.main(["--start", "lk"])
     assert sv.read_desired()["plan"] is None and sv.read_desired()["tasks"] == "lk"
+
+
+def test_key_counts_own_inventory_key_with_stack_0_is_one():
+    """12-07: Blizzaga's inventory Key of Hate reads advanced_stash_stack_size 0; the materials tab's 0s are placeholders."""
+    from bot import d2save
+    from bot.supervisor import count_keys_in
+
+    k = lambda c, n: {"code": d2save.code_int(c), "advanced_stash_stack_size": n}
+    out = count_keys_in([k("pk1", 6), k("pk2", 11), k("pk3", 0)], [k("pk2", 0)])
+    assert out == {"pk1": 6, "pk2": 12, "pk3": 0}

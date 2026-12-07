@@ -108,24 +108,34 @@ def parse_plan(text: str, fallback: str | None = None) -> dict:
 
 def key_counts(cfg: dict) -> dict | None:
     """Uber keys (pk1-3) in the shared stash and the default character's save; None if a save can't be read now
-    (the bot may be writing it). Materials-tab stacks count their stack size (a 0 stack is a placeholder: 0)."""
+    (the bot may be writing it). Materials-tab stacks count their stack size (a 0 stack is a placeholder: 0); a key in
+    her own inventory or stash is a real item: at least 1 (12-07: Blizzaga's inventory key reads stack 0, has filled
+    cell (4, 0) since 12-04, and the plan sat at Hate 11 of 12 while the armory showed 12)."""
     from . import d2save
 
     sd = Path(os.path.expandvars(cfg["paths"]["save_dir"]))
     char = cfg["game"].get("default_character") or cfg["game"]["character"]
     try:
         t = d2save.tables()
-        items = [it for tab in d2save.read_d2i(sd / "ModernSharedStashSoftCoreV2.d2i", t) for it in tab.get("items") or []]
-        items += d2save.read_d2s(sd / f"{char}.d2s", t).get("items") or []
+        shared = [it for tab in d2save.read_d2i(sd / "ModernSharedStashSoftCoreV2.d2i", t) for it in tab.get("items") or []]
+        own = d2save.read_d2s(sd / f"{char}.d2s", t).get("items") or []
     except Exception as e:  # noqa: BLE001
         log.debug("plan: keys not read (%s)", e)
         return None
+    return count_keys_in(shared, own)
+
+
+def count_keys_in(shared: list, own: list) -> dict:
+    from . import d2save
+
     out = {k: 0 for k in KEY_NAMES}
-    for it in items:
-        code = d2save.code_str(it["code"]).strip()
-        if code in out:
-            n = it.get("advanced_stash_stack_size")
-            out[code] += int(n) if n is not None else int(it.get("quantity") or 1)
+    for items, placeholders in ((shared, True), (own, False)):
+        for it in items:
+            code = d2save.code_str(it["code"]).strip()
+            if code in out:
+                n = it.get("advanced_stash_stack_size")
+                n = int(n) if n is not None else int(it.get("quantity") or 1)
+                out[code] += n if placeholders else max(n, 1)
     return out
 
 
