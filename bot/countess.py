@@ -116,6 +116,42 @@ def find_label(bot: Controller, around: tuple[int, int], radius: int, step: int)
     return None
 
 
+def label_anywhere(frame: np.ndarray, label: np.ndarray, min_score: float = 0.8) -> tuple[int, int] | None:
+    """The stairs label's centre wherever it is drawn above the HUD, or None."""
+    lh, lw = label.shape[:2]
+    g = cv2.cvtColor(frame[:570], cv2.COLOR_BGR2GRAY)
+    r = cv2.matchTemplate(g, cv2.cvtColor(label, cv2.COLOR_BGR2GRAY), cv2.TM_CCOEFF_NORMED)
+    _, s, _, loc = cv2.minMaxLoc(r)
+    return (loc[0] + lw // 2, loc[1] + lh // 2) if s >= min_score else None
+
+
+def find_label_anywhere(bot: Controller, step: int = 40) -> tuple[int, int] | None:
+    """Last pass: hover the whole play area, the middle first, and take the label wherever it's drawn. 12-07: a second
+    Tower Cellar 3 layout (entered ~2800 px east of its exit, not ~4400) failed 9 of 9 with its stairs on screen: the
+    label never showed near a hovered point (label_near looks 110 px above the cursor at most). The hovered point that
+    shows it, after a settled look (GLaDOS frames lag the cursor), is on the stairs: that's what gets clicked."""
+    from .nav import frame_lag
+
+    label = cellar_label()
+    pts = sorted(((x, y) for y in range(60, 541, step) for x in range(60, 1221, step)),
+                 key=lambda q: math.dist(q, CENTER))
+    for i, (x, y) in enumerate(pts):
+        if i % 6 == 0:
+            bot.check()
+        bot.input.move(x, y)
+        bot.kill.sleep(0.1)
+        if label_anywhere(bot.capture.grab(), label) is None:
+            continue
+        for q in [(x, y)] + pts[max(0, i - 4):i][::-1]:
+            bot.input.move(*q)
+            bot.kill.sleep(0.35 + frame_lag(bot))
+            at = label_anywhere(bot.capture.grab(), label)
+            if at is not None:
+                log.info("stairs label drawn at %s while hovering %s (whole-screen pass)", at, q)
+                return q
+    return None
+
+
 def _closer_by_mark(bot: Controller, here: str, mark: tuple[int, int], label: tuple[int, int]) -> tuple[int, int] | None:
     """Teleport to ~90 % of the way to the exit mark, re-read it, hover where the label sits relative to it."""
     from .nav import HOP_GAIN, TP_SETTLE, frame_lag, in_play
@@ -161,6 +197,13 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
         if p is not None:
             log.info("%s: stairs label at %s after the teleport", here, p)
             mark = None  # close now; and the mark was read before the teleport: nothing to learn from this pair
+    anywhere = False
+    if p is None:
+        log.info("%s: no stairs label by the mark; hovering the whole screen", here)
+        p = find_label_anywhere(bot)
+        if p is not None:
+            anywhere, mark = True, None  # (no mark-label pair to learn: the label isn't where it's drawn here)
+            bot.save_failure(f"countess_label_anywhere_{here}")  # the frame, label showing: to learn this layout
     if p is None:
         bot.save_failure(f"countess_no_stairs_{here}")
         raise BotError(f"no Tower Cellar label near {around} in {here}")
@@ -183,7 +226,8 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
         bot.sleep(TP_SETTLE + frame_lag(bot) + 0.2)
         rest = off - np.array([dx, dy]) * HOP_GAIN
         guess = (int(CENTER[0] + rest[0]), int(CENTER[1] + rest[1]))
-        q = find_label(bot, guess, 200, 32) or find_label(bot, guess, WIDE, 48)
+        q = find_label(bot, guess, 200, 32) or find_label(bot, guess, WIDE, 48) or \
+            (find_label_anywhere(bot) if anywhere else None)
         if q is None:
             bot.save_failure(f"countess_lost_stairs_{here}")
             raise BotError(f"{here}: lost the stairs label after teleporting toward it")
@@ -195,7 +239,8 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
     # 2026-11-30..12-01: 14 of ~200 runs failed here, a monster beside her or the stairs (the click walks, and a body
     # blocks the walk). Once more: the label again, a teleport next to it when it's far, a second click
     log.info("%s: clicked the stairs but still here after %.0f s; once more", here, min(wait, 4.0))
-    q = find_label(bot, p, 200, 32) or find_label(bot, CENTER, WIDE, 48)
+    q = find_label(bot, p, 200, 32) or find_label(bot, CENTER, WIDE, 48) or \
+        (find_label_anywhere(bot) if anywhere else None)
     if q is not None:
         off = np.array(q, float) - CENTER
         if np.hypot(*off) > CLOSE / 2:
@@ -339,10 +384,11 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
             if off > GOOD_R and fixes < GOOD_FIXES:
                 # off the learned stop: one straight hop there (no turns: it's floor she has stood on), then read again
                 fixes += 1
+                was = target.round().tolist()  # (hop() carries `target` to where the hop should put it)
                 dx, dy = in_play(*((target - good) / HOP_GAIN))
                 moved = hop(dx, dy)
                 log.info("%s: exit mark in view at %s, %.0f px off the stop (%s): a hop there (%s)", here,
-                         target.round().tolist(), off, good.round().tolist(), "moved" if moved else "blocked")
+                         was, off, good.round().tolist(), "moved" if moved else "blocked")
                 continue
             log.info("%s: exit mark in view at %s", here, target.round().tolist())
             break
