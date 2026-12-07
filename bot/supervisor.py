@@ -92,14 +92,17 @@ def tail_lines(path: Path, n: int) -> list[str]:
 
 
 def parse_plan(text: str, fallback: str | None = None) -> dict:
-    """ "summoner:pk2=12 countess:pk1=12 nmandy" -> {"steps": [{"tasks", "until": {code: n}}...], "fallback", "failed"}"""
+    """ "summoner:pk2=12 countess:pk1=12 nmandy:date=2026-12-15" -> {"steps": [{"tasks", "until": {code: n}}...], "fallback", "failed"}"""
     steps = []
     for part in text.split():
         tasks, _, goals = part.partition(":")
         until = {}
         for g in filter(None, goals.split(",")):
             code, _, n = g.partition("=")
-            until[code.strip()] = int(n)
+            if code.strip() == "date":  # "nmandy:date=2026-12-15": runs until that day (Stephen 12-07: SoJ a week)
+                until["date"] = time.strftime("%Y-%m-%d", time.strptime(n.strip(), "%Y-%m-%d"))
+            else:
+                until[code.strip()] = int(n)
         steps.append({"tasks": tasks.strip(), "until": until})
     if not steps:
         raise ValueError("empty plan")
@@ -139,15 +142,21 @@ def count_keys_in(shared: list, own: list) -> dict:
     return out
 
 
-def plan_step(plan: dict, keys: dict | None) -> str | None:
+def _unmet(until: dict, keys: dict, today: str) -> bool:
+    """A goal not met yet: fewer keys than wanted, or (date) that day not reached."""
+    return any(today < n if k == "date" else keys.get(k, 0) < n for k, n in until.items())
+
+
+def plan_step(plan: dict, keys: dict | None, today: str | None = None) -> str | None:
     """The tasks the plan wants now: the first step not skipped whose goals aren't met (a step without goals runs
     for good), else the fallback. Unknown key counts keep the current choice (None)."""
     if keys is None:
         return None
+    today = today or time.strftime("%Y-%m-%d")
     for st in plan.get("steps") or []:
         if st["tasks"] in (plan.get("failed") or []):
             continue
-        if not st.get("until") or any(keys.get(k, 0) < n for k, n in st["until"].items()):
+        if not st.get("until") or _unmet(st["until"], keys, today):
             return st["tasks"]
     return plan.get("fallback")
 

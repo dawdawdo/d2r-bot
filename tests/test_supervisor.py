@@ -155,6 +155,18 @@ def test_plan_step_follows_the_keys():
     assert sv.plan_step({**p, "failed": ["countess", "nmandy"]}, {"pk1": 10, "pk2": 12}) == "lk"
 
 
+def test_a_date_goal_runs_the_step_until_that_day():
+    p = sv.parse_plan("countess:pk1=12 nmandy:date=2026-12-15", "lk")
+    assert p["steps"][1] == {"tasks": "nmandy", "until": {"date": "2026-12-15"}}
+    keys = {"pk1": 12, "pk2": 12, "pk3": 0}
+    assert sv.plan_step(p, {**keys, "pk1": 11}, "2026-12-08") == "countess"
+    assert sv.plan_step(p, keys, "2026-12-08") == "nmandy"
+    assert sv.plan_step(p, keys, "2026-12-14") == "nmandy"
+    assert sv.plan_step(p, keys, "2026-12-15") == "lk"  # that day: the fallback (runes + gold)
+    with pytest.raises(ValueError):
+        sv.parse_plan("nmandy:date=12/15", "lk")
+
+
 def test_plan_switches_tasks_when_a_goal_is_met(sup, monkeypatch):
     plan = sv.parse_plan("summoner:pk2=12 countess:pk1=12 nmandy", "lk")
     sv.write_desired(run=True, tasks="summoner", plan=plan)
