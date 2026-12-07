@@ -21,6 +21,7 @@ STEP = 330                # px: one click's reach (clicks stay inside the walk b
 BOX = (60, 1220, 70, 560)  # x0, x1, y0, y1: clickable ground (not the HUD, the edges, or the merc portrait)
 KEYFRAME_GAP = 220        # learn a new view this far from every known one
 POLL = 0.3
+FALSE_FIX_R = 150         # world px: a fix this close to one that proved a look-alike is distrusted too
 
 
 class Walker:
@@ -207,6 +208,7 @@ def walk_to_target(bot: Controller, vmap: ViewMap, name: str, state: str = "wp_m
     w = Walker(bot, vmap)
     w.start()
     wi = 0
+    false_at: list[tuple[float, float]] = []  # fixes that put the target on screen where clicking it opened nothing
     for i in range(max_steps):
         pt = seen() if seen else None  # its template on screen: the surest click
         if pt is not None and click_open(bot, pt, state, ((0, 0), (0, -10), (10, 0))):
@@ -220,9 +222,27 @@ def walk_to_target(bot: Controller, vmap: ViewMap, name: str, state: str = "wp_m
             else:
                 w.step(*w._dirs()[np.random.randint(12)])
             continue
-        if screen_of(w, target) is not None and open_by_map(bot, w, target, state):
-            log.info("town map: %s open after %d steps", name, i)
-            return
+        if pt is None and any(math.hypot(w.pos[0] - p[0], w.pos[1] - p[1]) < FALSE_FIX_R for p in false_at):
+            # back on a look-alike fix (its map spot is the target's: only the template proves the real one): off the
+            # map again, and a step elsewhere for a different view
+            log.info("town map: (%.0f, %.0f) is a look-alike fix seen before: stepping off it", *w.pos)
+            w.pos = None
+            w.step(*w._dirs()[np.random.randint(12)])
+            continue
+        if screen_of(w, target) is not None:
+            if open_by_map(bot, w, target, state):
+                log.info("town map: %s open after %d steps", name, i)
+                return
+            if (seen() if seen else None) is None:
+                # the map says it's on screen, its template isn't, and clicks there opened nothing: a look-alike view
+                # (Lut Gholein, 12-07 00:47: "32 px from the waypoint" by the town gate, then the walk bounced between
+                # that fix and two others until 25 steps ran out: 2 of 74 runs, ~6 min each). Distrust that fix.
+                log.info("town map: %s not there at (%.0f, %.0f) (no template, clicks opened nothing): a look-alike "
+                         "fix; stepping off it", name, *w.pos)
+                false_at.append(w.pos)
+                w.pos = None
+                w.step(*w._dirs()[np.random.randint(12)])
+                continue
         log.info("town map: at (%.0f, %.0f), %s %.0f px away", w.pos[0], w.pos[1], name,
                  math.hypot(target[0] - w.pos[0], target[1] - w.pos[1]))
         w.toward(target)

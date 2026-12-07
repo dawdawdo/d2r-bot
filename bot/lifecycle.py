@@ -199,7 +199,9 @@ def save_and_exit(bot: Controller) -> None:
             raise BotError("could not open the esc menu")
         bot.click_ui("save_and_exit")
         try:
-            bot.wait_for("main_menu", 8)
+            # still loading at 8 s is normal (~10 s on GLaDOS): handled below, no failure frame (12-07: one every run,
+            # 14k of them in fixtures/failures)
+            bot.wait_for("main_menu", 8, quiet=("loading",))
             break
         except BotError:
             if bot.state != "in_game" or tries:

@@ -242,7 +242,10 @@ class Controller:
             self.deadline = None  # raise once; save & exit must be able to run
             raise RunTimeout("run timeout: still out of town past the deadline")
 
-    def wait_for(self, states: str | Iterable[str], timeout: float, poll: float | None = None) -> str:
+    def wait_for(self, states: str | Iterable[str], timeout: float, poll: float | None = None,
+                 quiet: Iterable[str] = ()) -> str:
+        """Wait until the screen is one of `states`. On timeout: BotError, and a failure frame unless the last state
+        is in `quiet` (an expected one the caller handles, e.g. still loading)."""
         want = {states} if isinstance(states, str) else set(states)
         poll = self.poll if poll is None else poll
         deadline = self.clock() + timeout
@@ -251,7 +254,8 @@ class Controller:
             if s in want:
                 return s
             if self.clock() >= deadline:
-                self.save_failure(f"wait_for_{'_'.join(sorted(want))}_got_{s}")
+                if s not in quiet:
+                    self.save_failure(f"wait_for_{'_'.join(sorted(want))}_got_{s}")
                 raise BotError(f"timeout waiting for {sorted(want)}; last state {s!r}")
             self.kill.sleep(poll)
 

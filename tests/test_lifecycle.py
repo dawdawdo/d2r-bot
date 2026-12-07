@@ -353,3 +353,28 @@ def test_save_and_exit_after_death(cfg, monkeypatch):
     bot.hp = 0
     save_and_exit(bot)
     assert game.state == "main_menu" and bot.died_on_exit
+
+
+def test_wait_for_quiet_state_saves_no_failure_frame():
+    """12-07: save & exit's first 8 s wait ran out on 'loading' every run, 14k failure frames."""
+    import pytest
+
+    from bot.controller import BotError, Controller
+
+    c = Controller.__new__(Controller)
+    saved, t = [], {"t": 0.0}
+    c.poll = 0.1
+    c.observe = lambda: "loading"
+    c.clock = lambda: t.__setitem__("t", t["t"] + 1.0) or t["t"]
+    c.save_failure = lambda name: saved.append(name)
+
+    class K:
+        def sleep(self, s): pass
+
+    c.kill = K()
+    with pytest.raises(BotError):
+        c.wait_for("main_menu", 3, quiet=("loading",))
+    assert saved == []
+    with pytest.raises(BotError):
+        c.wait_for("main_menu", 3)
+    assert saved == ["wait_for_main_menu_got_loading"]

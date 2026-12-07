@@ -502,6 +502,9 @@ ENGAGED_HP = 85        # % life after a click: the engaged fight (losing life to
 ENGAGED_GAP = 4.0      # s between engaged fights
 TEACH_FINISH = 3     # extra clicks at the end when the last views don't match within TEACH_SHIFT
 TEACH_FINISH_SHIFT = 400.0  # ... looked for this far off (only the route's last 3 views: his platform is distinctive)
+TEACH_RECKON = 5     # the Summoner: every click made, the last one moved her, and a real match this close to the end:
+                     # arrived by dead reckoning (12-07: 3 of 8 "route lost" were at view 24-25 with clicks 26-28 made
+                     # and moving; his platform full of fire and minions matched nothing, and the run left unfought)
 
 
 BOT_ROUTE_DIR = ROOT / "maps" / "blizzaga_hell" / "summoner_route_bot"  # her own run along his route (teach_replay)
@@ -592,7 +595,7 @@ def still_views(route: list[dict], feats: dict, scene: dict | None = None, gain:
 def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, record: Path | None = None,
                  parts: tuple | None = None, tag: str = "summoner teach", lost_max: int = TEACH_LOST,
                  finish_lost: bool = False, engaged=None, overlay_gain: float = 0,
-                 arrived_min: int = TEACH_ARRIVED) -> dict:
+                 arrived_min: int = TEACH_ARRIVED, reckon_end: int = 0) -> dict:
     """The recorded teleports from the Arcane Sanctuary waypoint to the Summoner's platform. The map is the same every
     game (offline: the seed stays with the character), so a click made from where the route stood lands where it
     landed. Before each click: which of the route's next views ours matches best (and how far it's shifted) says where
@@ -638,6 +641,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     recenter_blocked = False  # the last click was the hop back onto the route and it didn't move her
     arrived, shift, nf = False, np.zeros(2), 0
     engaged_at = -1e9
+    matched = -1  # the last view really matched (j also advances by dead reckoning)
     while clicks < 2 * n + 10:
         bot.check()
         if lost >= lost_max or blocked >= TEACH_STAYED_MAX:
@@ -669,6 +673,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             while m + 1 < n and still[m + 1]:  # his views repeat where a click didn't move him: the last of them
                 m += 1
             j, how, lost = m, f"at view {m} ({nf} features)", 0
+            matched = m
         else:
             shift, nf = np.zeros(2), 0
             j, how = max(j, target), "no match"
@@ -771,16 +776,22 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         bot.click(x, y, "right", hover=0)
         bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)
         clicks += 1
+    reckoned = (not arrived and reckon_end > 0 and target >= n - 1 and blocked == 0
+                and matched >= n - 1 - reckon_end)
+    if reckoned:
+        log.info("%s: the last views don't match, but every click was made (the last moved her) and view %d matched: "
+                 "arrived by dead reckoning", tag, matched)
+        arrived, shift = True, np.zeros(2)
     end = shift if arrived else np.zeros(2)
     aim = [(int(np.clip(c["click"][0] + end[0], 40, 1240)), int(np.clip(c["click"][1] + end[1], 60, CLICK_Y_MAX)))
            for c in casts]
     log.info("%s: %d clicks for the route's %d (%d stayed); %s", tag, clicks, n, retries,
              f"at its last view ({nf} features, shift {end.round().tolist()})" if arrived
              else f"NOT at its last view (last matched {j}, {nf} features)")
-    if arrived and record is not None:
+    if arrived and record is not None and not reckoned:  # (a reckoned arrival's views aren't a reference)
         save_route(record, mine, aim, source=folder)
     return {"steps": n, "clicks": clicks, "retries": int(retries), "arrived": arrived, "last": j, "aim": aim,
-            "end_shift": end.round().tolist(), "end_features": nf}
+            "end_shift": end.round().tolist(), "end_features": nf, "reckoned": reckoned}
 
 
 def save_route(folder: Path, mine: list, aim: list, source: Path) -> None:
@@ -822,11 +833,19 @@ class TeachFight(SummonerFight):
                           # 00:11: seen at 76 %, then 70 s of minions to the clock). 1.01 (00:27-03:00) called him dead
                           # after sightings at full life and left: 26 of 35 fights picked nothing, 2 keys in 2.5 h
 
+    gone_s = 40.0   # seen, then not seen again for this long: the fight is over (12-07 02:56: seen once at full life,
+                    # his body on the floor in the snapshots, and the fight swept his minions to the 120 s clock; 6 of
+                    # 74 fights ran out like that, ~90 s each)
+    never_s = 60.0  # never seen at all for this long (23:45, 00:01: 120 s of minions, no sighting)
+
     def __init__(self, bot, aim, say=log.info) -> None:
         super().__init__(bot, Navigator(bot), say)
         self.aim = list(dict.fromkeys(tuple(a) for a in aim))
         self.empty = 0
         self.cleared = False
+        self.why = ""
+        self.fight_t0: float | None = None  # set by kill(): the unseen clock runs only in the fight
+        self.boss_seen: float | None = None
 
     def _points(self):
         yield from self.aim
@@ -837,27 +856,40 @@ class TeachFight(SummonerFight):
         hit = super().find()
         if hit is not None:
             self.empty = 0
+        if self.fight_t0 is not None:
+            now = time.time()
+            if hit is not None and hit[2]:
+                self.boss_seen = now
+            quiet = now - (self.boss_seen or self.fight_t0)
+            if quiet > (self.gone_s if self.boss_seen else self.never_s):
+                self.why = (f"not seen for {quiet:.0f} s since his last sighting" if self.boss_seen
+                            else f"never seen in {quiet:.0f} s")
+                raise _Cleared
         return hit
 
     def toward_throne(self) -> None:
         self.last = None
         self.empty += 1
         if self.empty >= self.empty_done:
+            self.why = f"nothing on his platform for {self.empty_done} sweeps"
             raise _Cleared
 
     def kill(self, limit: float = 120) -> bool:
+        self.fight_t0 = time.time()
         try:
             return super().kill(limit=limit)
         except _Cleared:
             self.cleared = True
-            self.say(f"nothing on his platform for {self.empty_done} sweeps: the fight is over")
+            self.say(f"{self.why}: the fight is over")
             return False
+        finally:
+            self.fight_t0 = None  # loot() sweeps with find() too: no clock there
 
 
 def run_teach(bot, limit: float = 120, shots: Path | None = None) -> dict:
     """At the Arcane Sanctuary waypoint: his route, the fight, the loot. {"summoner": 0/1, "picked", "arrived"}"""
     folder = route_dir()
-    t = teach_replay(bot, folder, shots=shots, record=record_to(folder))
+    t = teach_replay(bot, folder, shots=shots, record=record_to(folder), reckon_end=TEACH_RECKON)
     if not t["arrived"]:  # no fight in the wrong place (12-04 16:58: lost at click 22, a chicken while looting there)
         from .controller import BotError
 
