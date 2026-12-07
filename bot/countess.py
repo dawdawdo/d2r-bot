@@ -147,6 +147,8 @@ def take_stairs(bot: Controller, around: tuple[int, int], here: str, radius: int
 
     hide_automap(bot)
     p = find_label(bot, around, radius, step)
+    if p is not None and mark is not None:
+        learn_stop(bot.cfg, here, (mark[0] - CENTER[0], mark[1] - CENTER[1]))
     if p is None and radius < WIDE:
         # Tower Cellar 2 2026-11-30: at the exit mark (her marker covers it then) the stairs label wasn't within 200 px
         log.info("%s: no stairs label within %d px of %s; widening to %d", here, radius, around, WIDE)
@@ -295,6 +297,8 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
     k = 0
     last_ang = None   # direction of her last hop that moved (the way back is open floor)
     backed = False    # the one hop back from a carried arrival is made
+    good = good_stop(bot.cfg, here)  # where the label shows first try (the mark's offset from her), or None
+    fixes = 0         # hops made from a read stop toward that one
 
     def hop(dx: float, dy: float) -> bool:
         """One teleport by screen offset; True if the view moved. Carries `up` and `target` along."""
@@ -331,9 +335,20 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
             # the mark read off the automap and its spot is on screen: hover there (+ this level's learned offset).
             # Walking onto it hides it under her marker (or the lit floor washes it out), and then the stop point was
             # only predicted: stairs labels turned up 100-470 px away, or not at all (18:53, 19:05)
+            off = math.dist(target, good) if good is not None else 0.0
+            if off > GOOD_R and fixes < GOOD_FIXES:
+                # off the learned stop: one straight hop there (no turns: it's floor she has stood on), then read again
+                fixes += 1
+                dx, dy = in_play(*((target - good) / HOP_GAIN))
+                moved = hop(dx, dy)
+                log.info("%s: exit mark in view at %s, %.0f px off the stop (%s): a hop there (%s)", here,
+                         target.round().tolist(), off, good.round().tolist(), "moved" if moved else "blocked")
+                continue
             log.info("%s: exit mark in view at %s", here, target.round().tolist())
             break
-        if target is not None and math.hypot(*target) < NEAR_EXIT:
+        arrived = target is not None and (math.hypot(*target) < NEAR_EXIT
+                                          or (good is not None and math.dist(target, good) < GOOD_R))
+        if arrived:
             if not backed and last_ang is not None:
                 # on the mark by dead reckoning, the mark itself not showing (her marker covers it): one hop back the
                 # way she came, so it shows and the stop is a read one. 12-06 night: 13 of ~31 carried arrivals found
@@ -342,7 +357,8 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
                 b = last_ang + math.pi
                 dx, dy = in_play(BACK_HOP / HOP_GAIN * math.cos(b), BACK_HOP / HOP_GAIN * math.sin(b))
                 moved = hop(dx, dy)
-                log.info("%s: at the exit mark by dead reckoning (%s), not showing: a hop back to read it (%s)", here,
+                log.info("%s: at the %s by dead reckoning (mark %s), not showing: a hop back to read it (%s)", here,
+                         "exit mark" if good is None else "stop",
                          target.round().tolist(), "moved" if moved else "blocked")
                 continue
             log.info("%s: at the exit mark (%s, carried: the mark isn't showing)", here, target.round().tolist())
@@ -351,9 +367,11 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
         if aim is None:
             bot.save_failure(f"countess_no_mark_{here}")
             raise BotError(f"no exit mark and no far corridors on the automap in {here}")
+        if target is not None and good is not None:
+            aim = target - good  # to the learned stop: the mark stays in view, the label shows from there
         ang = math.atan2(aim[1], aim[0]) + math.radians(TURNS[k % len(TURNS)])
         dist = math.hypot(*aim)
-        if target is not None:
+        if target is not None and good is None:
             dist = max(dist - LAND_SHORT, 60.0)  # land with the mark still in view
         step = min(dist / HOP_GAIN, HOP_MAX)
         dx, dy = in_play(step * math.cos(ang), step * math.sin(ang))
@@ -403,11 +421,49 @@ def learn_stairs(cfg: dict, here: str, mark: tuple[int, int], label: tuple[int, 
     e = d.get(here, {"dx": 0.0, "dy": 0.0, "n": 0})
     n = min(e["n"], 9) + 1
     dx, dy = label[0] - mark[0], label[1] - mark[1]
-    e = {"dx": round(e["dx"] + (dx - e["dx"]) / n, 1), "dy": round(e["dy"] + (dy - e["dy"]) / n, 1), "n": e["n"] + 1}
+    e.update(dx=round(e["dx"] + (dx - e["dx"]) / n, 1), dy=round(e["dy"] + (dy - e["dy"]) / n, 1), n=e["n"] + 1)
     d[here] = e
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps(d, indent=1, sort_keys=True))
     log.info("%s: stairs label %s from the mark (mean now %s, %d finds)", here, (dx, dy), (e["dx"], e["dy"]), e["n"])
+
+
+# The stop: where she stands when the stairs label shows on the first hover pass, as the exit mark's offset from her (world
+# px, read off the automap). Her map is fixed, so each level has one: 12-04..07 Tower Cellar 3 found its label first try
+# 130 times, 106 of them within 30 px of mark (-321, -28); 11 of its 13 misses stood 88-208 px off that (mark higher up,
+# dy -85..-156: three times exactly (-260, -93)). Kept as the last STOPS_KEEP such stops; their medoid is the stop.
+STOPS_KEEP = 20
+STOPS_MIN = 5     # stops needed before steering by them
+GOOD_R = 50       # world px: a read stop this close to the learned one is it
+GOOD_FIXES = 2    # hops toward the learned stop from a read stop off it, then hover from wherever she is
+
+
+def good_stop(cfg: dict, here: str):
+    """The learned stop for this level (world offset of the exit mark from her), or None."""
+    import json
+
+    try:
+        pts = np.array(json.loads(_stairs_file(cfg).read_text()).get(here, {}).get("stops", []), float)
+    except (OSError, ValueError, AttributeError):
+        return None
+    if len(pts) < STOPS_MIN:
+        return None
+    return pts[int(np.argmin([np.linalg.norm(pts - p, axis=1).sum() for p in pts]))]
+
+
+def learn_stop(cfg: dict, here: str, off) -> None:
+    """Remember a stop where the stairs label showed on the first pass (`off`: the mark's world offset from her)."""
+    import json
+
+    f = _stairs_file(cfg)
+    try:
+        d = json.loads(f.read_text())
+    except (OSError, ValueError):
+        d = {}
+    e = d.setdefault(here, {"dx": 0.0, "dy": 0.0, "n": 0})
+    e["stops"] = (e.get("stops", []) + [[round(float(off[0])), round(float(off[1]))]])[-STOPS_KEEP:]
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(d, indent=1, sort_keys=True))
 
 
 # --- the Countess (Tower Cellar Level 5) -----------------------------------------------------------------------------
