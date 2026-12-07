@@ -642,6 +642,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     arrived, shift, nf = False, np.zeros(2), 0
     engaged_at = -1e9
     matched = -1  # the last view really matched (j also advances by dead reckoning)
+    stayed_since = 0  # clicks since that match that didn't move her
     while clicks < 2 * n + 10:
         bot.check()
         if lost >= lost_max or blocked >= TEACH_STAYED_MAX:
@@ -673,7 +674,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
             while m + 1 < n and still[m + 1]:  # his views repeat where a click didn't move him: the last of them
                 m += 1
             j, how, lost = m, f"at view {m} ({nf} features)", 0
-            matched = m
+            matched, stayed_since = m, 0
         else:
             shift, nf = np.zeros(2), 0
             j, how = max(j, target), "no match"
@@ -717,6 +718,7 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         stayed = mv is not None and mv[1] >= CAST_FEATURES and float(np.hypot(*mv[0])) < CAST_STILL / 2
         stuck = stuck + 1 if stayed and nxt == target else (1 if stayed else 0)
         retries += stayed
+        stayed_since += stayed
         blocked = blocked + 1 if stayed else 0
         recenter_blocked = recenter and stayed
         target = nxt
@@ -776,11 +778,13 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
         bot.click(x, y, "right", hover=0)
         bot.sleep(TP_SETTLE + frame_lag(bot) + 0.3)
         clicks += 1
-    reckoned = (not arrived and reckon_end > 0 and target >= n - 1 and blocked == 0
+    # every click after the last match must have moved her: a blocked one (a pack on her) puts the rest off the route
+    # (12-07 03:58: view 24, click 27 blocked, click 28 landed her short of his platform in a pack: chicken)
+    reckoned = (not arrived and reckon_end > 0 and target >= n - 1 and stayed_since == 0
                 and matched >= n - 1 - reckon_end)
     if reckoned:
-        log.info("%s: the last views don't match, but every click was made (the last moved her) and view %d matched: "
-                 "arrived by dead reckoning", tag, matched)
+        log.info("%s: the last views don't match, but every click was made (each since view %d moved her): arrived "
+                 "by dead reckoning", tag, matched)
         arrived, shift = True, np.zeros(2)
     end = shift if arrived else np.zeros(2)
     aim = [(int(np.clip(c["click"][0] + end[0], 40, 1240)), int(np.clip(c["click"][1] + end[1], 60, CLICK_Y_MAX)))

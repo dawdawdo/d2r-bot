@@ -57,12 +57,15 @@ class _RouteBot:
         self.cfg = {"hotkeys": {"skills": {"teleport": "f"}}, "game": {}, "safety": {}}
         self.hp = self.mp = 100.0
         self.rng = np.random.default_rng(7)
+        self.noise = {}  # one noise frame per spot: a click that doesn't move her shows the same one again
         bot = self
 
         class Cap:
             def grab(self):
                 if bot.p >= bot.blank_from:
-                    return bot.rng.integers(0, 255, bot.views[0].shape, dtype=np.uint8)
+                    if bot.p not in bot.noise:
+                        bot.noise[bot.p] = bot.rng.integers(0, 255, bot.views[0].shape, dtype=np.uint8)
+                    return bot.noise[bot.p].copy()
                 return bot.views[bot.p].copy()
 
         self.capture = Cap()
@@ -146,3 +149,13 @@ def test_fight_never_seen_ends_at_60_s_and_sightings_keep_it_going(monkeypatch):
     f.fight_t0 = None  # loot()'s sweeps: no clock
     for _ in range(10):
         f.find()
+
+
+def test_route_with_a_blocked_click_after_the_last_match_is_not_reckoned():
+    """12-07 03:58: view 24 matched, click 27 blocked (a pack), click 28 left her short of his platform: no fight."""
+    n = len(S.route_parts(S.route_dir())[0])
+    probe = _RouteBot(blank_from=n - 3)
+    S.teach_replay(probe, S.route_dir(), reckon_end=S.TEACH_RECKON)
+    bot = _RouteBot(blank_from=n - 3, stay={probe.clicks - 1})  # the second-to-last click doesn't move her
+    t = S.teach_replay(bot, S.route_dir(), reckon_end=S.TEACH_RECKON)
+    assert not t["reckoned"] and not t["arrived"]
