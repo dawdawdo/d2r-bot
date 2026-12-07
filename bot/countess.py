@@ -244,6 +244,7 @@ VIEW_X, VIEW_Y = 470, 180  # px: a mark read this close (screen box around her) 
 UP_EXIT = 300      # world px: at arrival the way back up is under her
 WIDE = 420         # screen px: second, wider hover pass for the stairs label
 CLOSE = 200        # screen px: a stairs label farther than this gets a teleport toward it before the click
+BACK_HOP = 320     # world px: the hop back from a dead-reckoned arrival on the exit mark, so the mark shows again
 
 
 SAME_MARK = 500   # world px: a mark this close to where we expect one is that one
@@ -292,6 +293,25 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
     target = None
     seen = False      # the target was read off the automap this hop (not just carried from the last one)
     k = 0
+    last_ang = None   # direction of her last hop that moved (the way back is open floor)
+    backed = False    # the one hop back from a carried arrival is made
+
+    def hop(dx: float, dy: float) -> bool:
+        """One teleport by screen offset; True if the view moved. Carries `up` and `target` along."""
+        nonlocal up, target
+        pre = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
+        bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
+        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.1)
+        bot.observe()  # chicken / death
+        post = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
+        moved = float(np.abs(post - pre).mean()) >= 8
+        if moved:
+            shift = np.array([dx, dy]) * HOP_GAIN
+            up = up - shift
+            if target is not None:
+                target = target - shift
+        return moved
+
     for i in range(max_hops):
         frame, offs = exit_view(bot)
         seen = False
@@ -314,6 +334,17 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
             log.info("%s: exit mark in view at %s", here, target.round().tolist())
             break
         if target is not None and math.hypot(*target) < NEAR_EXIT:
+            if not backed and last_ang is not None:
+                # on the mark by dead reckoning, the mark itself not showing (her marker covers it): one hop back the
+                # way she came, so it shows and the stop is a read one. 12-06 night: 13 of ~31 carried arrivals found
+                # no stairs label (the run's top failure); read arrivals almost always did
+                backed = True
+                b = last_ang + math.pi
+                dx, dy = in_play(BACK_HOP / HOP_GAIN * math.cos(b), BACK_HOP / HOP_GAIN * math.sin(b))
+                moved = hop(dx, dy)
+                log.info("%s: at the exit mark by dead reckoning (%s), not showing: a hop back to read it (%s)", here,
+                         target.round().tolist(), "moved" if moved else "blocked")
+                continue
             log.info("%s: at the exit mark (%s, carried: the mark isn't showing)", here, target.round().tolist())
             break
         aim = target if target is not None else seek_offset(frame)
@@ -326,17 +357,9 @@ def go_to_exit(bot: Controller, here: str, max_hops: int = 40, shots=None) -> No
             dist = max(dist - LAND_SHORT, 60.0)  # land with the mark still in view
         step = min(dist / HOP_GAIN, HOP_MAX)
         dx, dy = in_play(step * math.cos(ang), step * math.sin(ang))
-        pre = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
-        bot.click(int(CENTER[0] + dx), int(CENTER[1] + dy), "right", hover=0)
-        bot.sleep(TP_SETTLE + frame_lag(bot) + 0.1)
-        bot.observe()  # chicken / death
-        post = cv2.cvtColor(bot.capture.grab()[60:560], cv2.COLOR_BGR2GRAY).astype(np.int16)
-        moved = float(np.abs(post - pre).mean()) >= 8
+        moved = hop(dx, dy)
         if moved:
-            shift = np.array([dx, dy]) * HOP_GAIN
-            up = up - shift
-            if target is not None:
-                target = target - shift
+            last_ang = math.atan2(dy, dx)
         k = 0 if moved else k + 1
         if shots:
             shots(f"{here}_{i:02d}")
