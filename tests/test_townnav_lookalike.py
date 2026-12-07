@@ -69,3 +69,33 @@ def test_no_lookalike_without_a_failed_open(monkeypatch):
     monkeypatch.setattr(T, "open_by_map", lambda bot, w, t, state="wp_menu": opened.append(w.pos) or True)
     T.walk_to_target(object(), _VMap(), "wp", seen=lambda: None)
     assert opened == [(0.0, 20.0)]
+
+
+def test_target_at_the_screen_edge_is_walked_to_not_clicked(monkeypatch):
+    """12-07: from (-171, -702) Lut Gholein's waypoint shows at y ~90; clicks there open nothing. Walk on, no flag."""
+    fixes = iter([(0.0, 300.0), (0.0, 300.0), (0.0, 20.0)])
+    log = []
+
+    class W:
+        def __init__(self, bot, vmap):
+            self.pos = None
+
+        def start(self):
+            self.fix()
+
+        def fix(self):
+            self.pos = next(fixes, self.pos)
+            return True
+
+        def toward(self, target):
+            log.append(("toward", self.pos))
+            self.fix()
+            return 1.0
+
+    opened = []
+    monkeypatch.setattr(T, "Walker", W)
+    monkeypatch.setattr(T, "screen_of", lambda w, t: (600, 90) if w.pos[1] > 100 else (640, 330))
+    monkeypatch.setattr(T, "open_by_map", lambda bot, w, t, state="wp_menu": opened.append(w.pos) or True)
+    T.walk_to_target(object(), _VMap(), "wp", seen=lambda: None)
+    assert opened == [(0.0, 20.0)] and log and log[0][0] == "toward"
+    assert not T.inner((600, 90)) and T.inner((640, 330))

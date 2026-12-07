@@ -159,3 +159,14 @@ def test_route_with_a_blocked_click_after_the_last_match_is_not_reckoned():
     bot = _RouteBot(blank_from=n - 3, stay={probe.clicks - 1})  # the second-to-last click doesn't move her
     t = S.teach_replay(bot, S.route_dir(), reckon_end=S.TEACH_RECKON)
     assert not t["reckoned"] and not t["arrived"]
+
+
+def test_route_lost_one_click_short_makes_the_last_click_and_reckons():
+    """12-07 04:21: the third unmatched view came with only the final click left (all moving): make it, then fight."""
+    n = len(S.route_parts(S.route_dir())[0])
+    bot = _RouteBot(blank_from=n - 4)
+    t = S.teach_replay(bot, S.route_dir(), reckon_end=S.TEACH_RECKON)
+    assert t["arrived"] and t["reckoned"]
+    bot = _RouteBot(blank_from=n - 4)
+    t = S.teach_replay(bot, S.route_dir())  # Nihlathak's legs: the old rule
+    assert not t["arrived"]

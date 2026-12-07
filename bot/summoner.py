@@ -645,7 +645,10 @@ def teach_replay(bot, folder: Path | None = None, shots: Path | None = None, rec
     stayed_since = 0  # clicks since that match that didn't move her
     while clicks < 2 * n + 10:
         bot.check()
-        if lost >= lost_max or blocked >= TEACH_STAYED_MAX:
+        last_one = reckon_end > 0 and target == n - 2 and stayed_since == 0 and matched >= n - 1 - reckon_end
+        # (the route's final click still to make, every click since the last match moved her: make it, then reckon.
+        # 12-07 04:21: view 23 matched, clicks 25-27 moved her, and the third unmatched view gave up one click short)
+        if lost >= lost_max + last_one or blocked >= TEACH_STAYED_MAX:
             # blind clicks walk her into packs: 12-04 17:51 four "no match" clicks on, every hop blocked by hits, a
             # chicken at 20 %
             log.info("%s: giving up (%d unmatched in a row, %d blocked clicks in a row)", tag, lost, blocked)

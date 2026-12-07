@@ -22,6 +22,7 @@ BOX = (60, 1220, 70, 560)  # x0, x1, y0, y1: clickable ground (not the HUD, the 
 KEYFRAME_GAP = 220        # learn a new view this far from every known one
 POLL = 0.3
 FALSE_FIX_R = 150         # world px: a fix this close to one that proved a look-alike is distrusted too
+INNER = (90, 80, 40)      # px in from the box's sides, top, bottom: where clicking the target by the map is tried
 
 
 class Walker:
@@ -175,6 +176,11 @@ def screen_of(w: Walker, target) -> tuple[int, int] | None:
     return None
 
 
+def inner(pt) -> bool:
+    """A screen point well inside the clickable box (a target this far in shows whole: its template is findable)."""
+    return BOX[0] + INNER[0] <= pt[0] <= BOX[1] - INNER[0] and BOX[2] + INNER[1] <= pt[1] <= BOX[3] - INNER[2]
+
+
 def open_by_map(bot: Controller, w: Walker, target, state: str = "wp_menu") -> bool:
     """Click the target where the map says it is on screen (template-free: she may be standing on it) and
     wait for its panel."""
@@ -229,11 +235,17 @@ def walk_to_target(bot: Controller, vmap: ViewMap, name: str, state: str = "wp_m
             w.pos = None
             w.step(*w._dirs()[np.random.randint(12)])
             continue
-        if screen_of(w, target) is not None:
+        on = screen_of(w, target)
+        if on is not None and not inner(on):
+            # at the screen's edge (12-07: from (-171, -702) Lut Gholein's waypoint shows at y ~90, clicks there open
+            # nothing): walk on toward it rather than click, and don't call it a look-alike
+            on = None
+        if on is not None:
             if open_by_map(bot, w, target, state):
                 log.info("town map: %s open after %d steps", name, i)
                 return
-            if (seen() if seen else None) is None:
+            on = screen_of(w, target)  # (open_by_map re-fixed her: still well on screen by the map?)
+            if on is not None and inner(on) and (seen() if seen else None) is None:
                 # the map says it's on screen, its template isn't, and clicks there opened nothing: a look-alike view
                 # (Lut Gholein, 12-07 00:47: "32 px from the waypoint" by the town gate, then the walk bounced between
                 # that fix and two others until 25 steps ran out: 2 of 74 runs, ~6 min each). Distrust that fix.
