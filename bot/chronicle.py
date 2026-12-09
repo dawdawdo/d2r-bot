@@ -34,7 +34,8 @@ CATEGORY_OF = {"rin": "rings", "amu": "amule"}
 # Not gear: jewels and charms have their own any-rarity item rules; the bot only picks the colors it wants.
 ITEM_RULE_CODES = {"jew", "cm1", "cm2", "cm3"}
 
-RUNES = ["r01", "r02"] + [f"r{i:02d}" for i in range(6, 34)]  # El, Eld, Ith (r06) to Zod. 2026-11-25 Stephen: stockpile
+RUNES = [f"r{i:02d}" for i in range(1, 34)]  # all 33, El to Zod. 2026-12-08 Stephen: "Don't skip anything" (out of Eth;
+# skipping runes before left him short). History: 2026-11-25 Stephen: stockpile
 # Tal, Ort, Hel; keep Thul and Amn (Spirit / CTA rerolls); Ith cubes into Tal, Ral into Ort (cube.HOLD). 11-21 to 11-25
 # Amn up (Thul and Amn were heading for 99). Was all 33: "Stephen needs low ones for cube recipes". 2026-12-03 Stephen:
 # El and Eld back on ("Please change the filter"); Tir, Nef, Eth stay hidden.

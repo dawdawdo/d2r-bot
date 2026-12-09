@@ -1,3 +1,5 @@
+**2026-12-08 21:00: LK runs (tasks lk, no plan). Filter shows all 33 runes again (Tir, Nef, Eth were hidden; Stephen: "Don't skip anything", out of Eth), installed on GLaDOS. Full rune stacks at 99 are dropped by the stowaway (fine per Stephen). tools/chronicle_filter.py currently fails: "Chronicle split looks wrong: 119/300/55" (filter edited by hand this time; fix the parser before the next regenerate). Install the filter on Singularity before running there.**
+
 # Progress
 
 **2026-12-07 20:50: RESUMED after GLaDOS reboot.** Network dropped ~20:35 (armory DNS errors; VNC + remote control unreachable); Stephen F12'd mid-run 19 (Terror 10) and rebooted. Restarted countess, then re-set the plan (`--start` clears it): Terror 10, Hate 12 -> countess, then nmandy to 12-15, fallback lk.
