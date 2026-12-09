@@ -463,8 +463,14 @@ class HammerFight(AndyFight):
     then a teleport next to her and hammers in place. No keep-away and no retreat hops: a level-90 paladin outlasts her
     Nightmare poison, and the chicken still watches his life in every cast (hammer() reads the vitals)."""
 
-    death_hops = 1    # her death burst is a Nightmare one
-    death_wait = 3.0
+    death_hops = 0    # her Nightmare death burst vs a 1,300-life paladin: no hops out and back (2026-12-08)
+    death_wait = 0.0  # the wait is spent hammering in place instead (clear_minions): the drop lands meanwhile
+    minion_reach = 260  # iso px: minions farther than this are left alone (2026-12-08: teleporting after them took
+                        # him 800-900 px west of the throne, into the side room, for the rest of the fight)
+    her_burst_s = 6.0   # s of hammers once he's next to her, watching her bar every cast (stops when it empties)
+    lost_fast = 0.50    # read at or below this in a burst, then one sweep without her = dead (12-08 test: lost at
+                        # 0.31-0.46 every time, and the 3-sweep rule then took ~20 s before the loot; ~0.3 a cast)
+    burst_lost = 3      # casts in a row with her bar gone from under the cursor: she moved, look for her again
     lost_dead = 0.70  # hammers take ~40 % of her life in 2 s (12-04 04:29: 0.96 -> 0.56, never seen again, 150 s clock)
     doubt_life = 1.01  # loot after every fight not counted as a kill: 12-04 08:21 her bar read 0.88, then she died out
                        # of sight (Stephen watched the kill) and the clock ended the fight with no loot
@@ -489,9 +495,10 @@ class HammerFight(AndyFight):
                 if hit is None or not hit[2]:
                     self.say(f"find: {hit} HP {bot.hp} MP {bot.mp}")  # (her own sightings log with the hammers)
                 self.since_her = 0 if (hit and hit[2]) else self.since_her + 1
-                if self.life <= self.lost_dead and self.since_her >= 3:
+                gone = 1 if self.life <= self.lost_fast else 3
+                if self.life <= self.lost_dead and self.since_her >= gone:
                     self.seen_dead = True
-                    self.say(f"her bar last read {self.life:.2f} and is gone for 3 sweeps: dead")
+                    self.say(f"her bar last read {self.life:.2f} and is gone for {gone} sweep(s): dead")
                     return True
                 if hit is None:
                     misses += 1
@@ -522,26 +529,69 @@ class HammerFight(AndyFight):
                     self.toward_throne()
                     continue
                 self.wide = False
+                if not her and iso_dist(x, y) > self.minion_reach:
+                    # a minion out of reach: don't follow it (it drags him off the throne room); keep looking for her
+                    self.say(f"minion at ({x}, {y}) out of reach ({iso_dist(x, y):.0f}): not following")
+                    if self.minions >= 2:
+                        self.minions = 0
+                        self.toward_throne()
+                    continue
                 if iso_dist(x, y) > HAMMER_REACH:
                     self.step_to(x, y)
-                casts += hammer(bot, 1.4 if her else 1.0)
-                self.say(f"hammers {casts}: {'her' if her else 'a minion'} at {life:.2f}, HP {bot.hp} MP {bot.mp}")
+                if her:
+                    n, dead = self.burst_on_her(t0)
+                    casts += n
+                    if dead:
+                        return True
+                    continue
+                casts += hammer(bot, 1.0)
+                self.say(f"hammers {casts}: a minion at {life:.2f}, HP {bot.hp} MP {bot.mp}")
         finally:
             bot.press(self.sk["teleport"])
             bot.input.move(1270, 590)
         return False
 
-    def clear_minions(self, limit: float = 6) -> None:
-        """Hammers in place while anything is found (no hops: loot() counts on standing where its hops left him)."""
+    def burst_on_her(self, t0: float) -> tuple[int, bool]:
+        """Hammers with the cursor on her (self.last), reading her name bar after every cast: her life as it drops, and
+        her death the moment the bar empties (her name over an empty bar = the death animation; namebar.name_bar).
+        Before 2026-12-08 the fight cast 1.4 s and then swept the room for 8-20 s with no hammers, and her life was only
+        read before the burst: 'her at 1.00', lost, never counted (run 12-08 12:00, her drop on the floor anyway).
+        Returns (casts, dead)."""
         from .hammer import hammer
 
-        t0 = time.time()
+        bot = self.bot
+        aim = (int(np.clip(self.last[0], 40, 1240)), int(np.clip(self.last[1], 60, 560)))
+        st = {"lost": 0, "dead": False, "reads": 0}
+
+        def watch(b) -> bool:
+            nb = name_bar(b.frame) if b.frame is not None else None
+            if nb and nb.get("andariel"):
+                st["lost"], st["reads"] = 0, st["reads"] + 1
+                self.life, self.her_at, self.since_her = nb["life"], time.time(), 0
+                if nb["life"] <= 0.0:
+                    st["dead"] = True
+                    return True
+                return False
+            st["lost"] += 1
+            return st["lost"] >= self.burst_lost
+
+        life0 = self.life
+        n = hammer(bot, self.her_burst_s, until=watch, aim=aim)
+        self.say(f"hammers on her: {n} casts, life {life0:.2f} -> {self.life:.2f} ({st['reads']} reads), "
+                 f"{'bar empty' if st['dead'] else 'lost' if st['lost'] >= self.burst_lost else 'time'} "
+                 f"at {time.time() - t0:.0f} s, HP {bot.hp} MP {bot.mp}")
+        if st["dead"]:
+            self.seen_dead = True
+            self.say("Andariel's bar is empty: dead")
+        return n, st["dead"]
+
+    def clear_minions(self, limit: float = 2.5) -> None:
+        """Hammers in place for a moment (no sweep: an empty sweep alone took ~8 s): whatever is next to him gets hit,
+        and her drop lands meanwhile (it comes at the end of her death animation)."""
+        from .hammer import hammer
+
         try:
-            while time.time() - t0 < limit:
-                self.bot.check()
-                if self.find() is None:
-                    return
-                hammer(self.bot, 1.0)
+            hammer(self.bot, limit)
         finally:
             self.bot.press(self.sk["teleport"])
             self.bot.input.move(1270, 590)
