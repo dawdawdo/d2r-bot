@@ -38,19 +38,24 @@ Read a copy of `<Char>.d2s` with `bot.d2save.read_d2s`. Use items whose position
 Stat ids: 39 fire res, 40 max fire, 41 lightning res, 42 max lightning, 43 cold res, 44 max cold, 45 poison res,
 46 max poison. The Anya flags are in `quests[<difficulty>]['act5']['prison_of_ice']`.
 
-## Open discrepancy (2026-12-11, Myrissa in Hell)
+## Gotcha: socketed runes and gems aren't in the save
+
+The save holds no stats for a socketed rune, gem or jewel's base bonus. The game looks them up in gems.txt by
+item type (weapon, armor/helm, shield), so you have to add them by hand. The ones that give resistance:
+
+- Shield: Tal +35 poison, Thul +35 cold, Ort +35 lightning, Ral +35 fire, plus the gem colors
+  (diamond = all res; skull none). Spirit in a shield (Tal Thul Ort Amn) = **+35 cold, lightning, poison**.
+- Helm and armor: the same runes give +30 instead of +35 (Ral fire, Ort lightning, Thul cold, Tal poison).
+- Weapons: those runes add elemental damage, not resistance.
+
+The runeword's own stats (`runeword_stats`) are in the save. Only the rune bonuses are missing.
+
+## Worked check (2026-12-11, Myrissa in Hell)
 
 | | Fire | Cold | Lightning | Poison |
 |---|---|---|---|---|
-| raw from save: items + charms + Anya x3 | 205 | 150 | 135 (with Crack -73) | 150 |
-| formula with -100 | 75 (capped) | 50 | 35 | 50 |
-| her character screen in Hell | 75 | 75 | 70 | 75 |
+| items + charms + Anya x3 (incl. Crack -73) | 205 | 150 | 135 | 150 |
+| + Spirit shield runes | 205 | 185 | 170 | 185 |
+| -100 Hell, cap 75 (85 for lightning, Thundergod) | 75 | 75 | 70 | 75 |
 
-A Hell penalty of **65** fits all four values exactly. -100 fits none of them, and no +35 all res source shows up in the
-save. Either the current build (Reign of the Warlock era) uses a smaller Hell penalty, or something outside the
-save adds the same amount to every element. I couldn't find any patch note for this.
-
-**Until that's settled, believe the character screen.** For predictions, use the offset that was observed
-(penalty about 65 in Hell) and re-check it against the screen. How to tell the two causes apart:
-1. Look at the same character in Normal with enough gear removed to drop below 75.
-2. Do the same in Hell and compare. A hidden bonus shows up in both difficulties. A smaller penalty shows up only in Hell.
+That matches her character screen exactly, so the formula above holds as written.
