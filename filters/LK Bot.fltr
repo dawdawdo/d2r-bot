@@ -511,7 +511,7 @@
         },
         {
             "name": "Show Chronicle RW bases",
-            "enabled": true,
+            "enabled": false,
             "ruleType": "show",
             "filterEtherealSocketed": false,
             "equipmentRarity": [
@@ -523,7 +523,7 @@
         },
         {
             "name": "Show socketed Chronicle RW bases",
-            "enabled": true,
+            "enabled": false,
             "ruleType": "show",
             "filterEtherealSocketed": true,
             "equipmentRarity": [
