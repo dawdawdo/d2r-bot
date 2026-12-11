@@ -13,9 +13,10 @@ import csv
 import struct
 from pathlib import Path
 
+from . import sockets
+
 SWAP = {"RightHand", "LeftHand"}
 CHARMS = {"cm1", "cm2", "cm3"}
-SHIELD_TYPES = {"shie", "ashd", "head"}  # shields, paladin shields, necro heads (sorc orbs are weapons)
 HELL_PENALTY = -100
 LIFE_PER_VIT = {"Amazon": 3, "Sorceress": 2, "Necromancer": 2, "Paladin": 3, "Barbarian": 4, "Druid": 2,
                 "Assassin": 3}
@@ -49,14 +50,7 @@ STAT = {
 }
 PER_LEVEL = {"item_hp_perlevel": ("life", 2048), "item_mana_perlevel": ("mana", 2048),
              "item_find_magic_perlevel": ("mf", 8), "item_find_gold_perlevel": ("gf", 8)}
-# gems.txt property code -> summary keys (socketed runes and gems store no stats in the save)
-GEM_PROP = {"res-fire": ["fire"], "res-ltng": ["light"], "res-cold": ["cold"], "res-pois": ["poison"],
-            "res-all": ["fire", "light", "cold", "poison"], "res-fire-max": ["fire_max"],
-            "res-ltng-max": ["light_max"], "res-cold-max": ["cold_max"], "res-pois-max": ["poison_max"],
-            "mag%": ["mf"], "gold%": ["gf"], "str": ["str"], "dex": ["dex"], "vit": ["vit"], "enr": ["ene"],
-            "hp": ["life"], "mana": ["mana"], "red-dmg": ["dr"], "red-dmg%": ["dr%"], "red-mag": ["mdr"],
-            "nofreeze": ["cbf"], "regen": ["regen"], "manasteal": ["leech_mana"], "lifesteal": ["leech_life"],
-            "mana-kill": ["mana_kill"]}
+
 
 
 def _code(c) -> str:
@@ -73,22 +67,7 @@ class Tables:
 
     def __init__(self, work: Path) -> None:
         self.stat = {int(r["*ID"]): r["Stat"] for r in _tsv(work / "xl" / "itemstatcost.txt") if r.get("*ID", "").isdigit()}
-        self.weapons = {r["code"] for r in _tsv(work / "txt105" / "weapons.txt") if r.get("code")}
-        self.armor_type = {r["code"]: r.get("type", "") for r in _tsv(work / "txt105" / "armor.txt") if r.get("code")}
-        self.gems = {}
-        for r in _tsv(work / "xl" / "gems.txt"):
-            if not r.get("code"):
-                continue
-            mods = {}
-            for slot in ("weapon", "helm", "shield"):
-                mods[slot] = [(r[f"{slot}Mod{i}Code"], int(r.get(f"{slot}Mod{i}Max") or r.get(f"{slot}Mod{i}Min") or 0))
-                              for i in (1, 2, 3) if r.get(f"{slot}Mod{i}Code")]
-            self.gems[r["code"]] = mods
-
-    def slot_kind(self, code: str) -> str:
-        if code in self.weapons:
-            return "weapon"
-        return "shield" if self.armor_type.get(code) in SHIELD_TYPES else "helm"
+        self.work = work
 
 
 def _swap_slots(d2s: dict) -> set[str]:
@@ -120,12 +99,9 @@ def totals(d2s: dict, tables: Tables) -> dict[str, float]:
 
     for it in _worn(d2s):
         stats = list(it.get("stats") or []) + list(it.get("runeword_stats") or [])
-        kind = tables.slot_kind(_code(it.get("code")))
         for s in filter(None, it.get("sockets") or []):
             stats += list(s.get("stats") or [])  # jewels
-            for prop, v in tables.gems.get(_code(s.get("code")), {}).get(kind, []):
-                for key in GEM_PROP.get(prop, []):
-                    add(key, v)
+        stats += sockets.socket_bonus(it, tables.work)  # runes and gems: gems.txt, not the save
         for s in stats:
             name, v, layer = tables.stat.get(s.get("id"), ""), int(s.get("value") or 0), int(s.get("layer") or 0)
             if name in ("maxhp", "maxmana"):

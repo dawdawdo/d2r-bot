@@ -6,8 +6,9 @@ Bot page says why. Reads only backups/<ts>/<character>.d2s (bot/session.py copie
 start) through bot/d2save.py (pure Python, both machines); never the live save folder, never the game.
 
 Counted: stat 80 ("% better chance of getting magic items") on equipped items (not the weapon-swap slots, where
-Call to Arms sits), their runeword stats and socketed jewels, and charms in the inventory. Not counted: set bonuses
-(none of Stephen's MF pieces is a set item) and gems in sockets (their stats come from game tables, not the save).
+Call to Arms sits), their runeword stats, socketed jewels, socketed runes and gems (Ist: the save holds no stats for
+them, bot/sockets.py reads gems.txt), and charms in the inventory. Not counted: set bonuses (none of Stephen's MF
+pieces is a set item).
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ import logging
 import struct
 from pathlib import Path
 
-from . import d2save
+from . import d2save, sockets
 from .config import ROOT
 
 log = logging.getLogger(__name__)
@@ -38,6 +39,10 @@ def item_mf(item: dict) -> int:
     mf = _stat_mf(item.get("stats")) + _stat_mf(item.get("runeword_stats"))
     for s in filter(None, item.get("sockets") or []):  # jewels carry their own stats; runes and gems don't (game tables)
         mf += _stat_mf(s.get("stats"))
+    try:
+        mf += _stat_mf(sockets.socket_bonus(item))
+    except (OSError, KeyError, ValueError) as e:  # no tables: count what the save holds, as before
+        log.debug("mf: socket bonus unavailable: %s", e)
     return mf
 
 

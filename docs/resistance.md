@@ -31,6 +31,11 @@ shown  = min(shown, cap), never below -100
 
 ## Calculating from the saves
 
+**Look at the armory first.** Each character's summary (pagedata.json `cs[<name>]`, built by bot/gear.py) already
+gives the Hell resistances with Anya, socketed runes and gems, and the active weapon set taken into account.
+It matched Myrissa's screen on 2026-12-11. Work it out by hand only to check the armory.
+
+
 Read a copy of `<Char>.d2s` with `bot.d2save.read_d2s`. Use items whose position `mode` is `Equipped` (and their
 `sockets`), plus items `Stored` on the `Inventory` page whose code starts with `cm` (charms). Also count the
 `set_bonus_stats` and `runeword_stats`.
@@ -48,7 +53,9 @@ item type (weapon, armor/helm, shield), so you have to add them by hand. The one
 - Helm and armor: the same runes give +30 instead of +35 (Ral fire, Ort lightning, Thul cold, Tal poison).
 - Weapons: those runes add elemental damage, not resistance.
 
-The runeword's own stats (`runeword_stats`) are in the save. Only the rune bonuses are missing.
+The runeword's own stats (`runeword_stats`) are in the save. Only the rune bonuses are missing. This is true for
+any socketed rune or gem, runeword or not (Ist in a Shako: no stats in the save either). `bot/sockets.py`
+`socket_bonus(item)` returns the missing stats. bot/gear.py, bot/mf.py and armory/inv.py (the item lines) all use it.
 
 ## Worked check (2026-12-11, Myrissa in Hell)
 

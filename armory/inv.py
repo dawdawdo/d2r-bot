@@ -17,7 +17,16 @@ for v in xr('runes.txt'):
     RWT.setdefault(rs,[]).append(v['*Rune Name'])
 RW={k:v[0] for k,v in RWT.items()}
 def code(c): return struct.pack('<I',c).decode('latin-1').strip()
+# socketed runes and gems store no stats in the save: bot/sockets.py adds their gems.txt bonus (Spirit's +35 res)
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')))
+from pathlib import Path
+from bot.sockets import socket_bonus
+def sockbonus(it): return socket_bonus(it, Path(os.path.abspath(S)))
 def stats(st): return [ (isc.get(s['id'],str(s['id'])), s['layer'], s['value']) for s in st]
+def merge(st):  # one line per stat: a rune's +35 cold res adds to the item's own cold res
+    tot={}
+    for n,l,v in st: tot[(n,l)]=tot.get((n,l),0)+v
+    return [(n,l,v) for (n,l),v in tot.items()]
 out=[]
 def walk(it,loc):
     c=code(it['code']); b=base.get(c,dict(name=c,kind='?',type='',req='',tier='',w=1,h=1))
@@ -29,7 +38,7 @@ def walk(it,loc):
     if rw: rw=next((n for n in rw if ('weapon' in n)==(b['kind']=='weapon') ), rw[0]) if len(rw)>1 else rw[0]
     out.append(dict(loc=loc,code=c,base=b['name'],kind=b['kind'],type=b['type'],tier=b['tier'],quality=q,name=rw or nm,set=extra,
         runeword=rw,eth='ETHEREAL' in it['flags'],socketed=socks,nsock=len(it.get('sockets') or []),qty=it.get('quantity'),
-        ilvl=it['level'],defense=it.get('defense'),stats=stats(it['stats'])+stats(it.get('runeword_stats') or []),
+        ilvl=it['level'],defense=it.get('defense'),stats=merge(stats(it['stats'])+stats(it.get('runeword_stats') or [])+stats(sockbonus(it))+[x for so in it.get('sockets') or [] if isinstance(so,dict) and code(so['code'])=='jew' for x in stats(so.get('stats') or [])]),
         pos=it['position'],w=b.get('w',1),h=b.get('h',1),gfx=it.get('variable_gfx_id'),seed=it.get('seed') or 0))
 # every saves/<Name>.json except the shared stash (char.json is a legacy duplicate of Blizzaga)
 CH=[(os.path.basename(f)[:-5],)*2 for f in sorted(glob.glob(S+'/saves/*.json')) if os.path.basename(f) not in ('stash.json','char.json')]

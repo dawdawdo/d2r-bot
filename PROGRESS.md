@@ -1,3 +1,9 @@
+
+
+## 2026-12-11: socketed rune/gem bonuses on the armory item lines
+- The save stores no stats for socketed runes or gems, runeword or not. bot/gear.py (the character summary and MF total) already added them, but the item lines didn't: Spirit showed no resistance, a Shako with an Ist showed 50% MF.
+- New bot/sockets.py `socket_bonus(item)` reads gems.txt by slot (weapon / helm and armor / shield). gear.py, mf.py (the per-item MF breakdown in the run log) and armory/inv.py all use it. inv.py imports it itself, so the long-running supervisor picks up the fix without a restart. Item lines now merge duplicate stats and show jewel stats too.
+- docs/resistance.md: the resistance formula with sources. Myrissa's Hell screen (75/75/70/75) matches the armory summary.
 **2026-12-10 19:25: BOT OFF: Stephen is playing on Singularity.** At 19:10 Claude restarted LK after a remote stop it hadn't sent; Stephen was playing on Singularity, so both machines ran D2R for ~3 min. GLaDOS's 19:13 stash save dropped his Infinity (Mancatcher, moved off ThroatCutter's merc at 19:11). He restored his Singularity .stversions copy (~20261210-191316); verified on GLaDOS 19:24: byte-identical, 185 items, Infinity p1, Enigma p2. Don't start the bot until Stephen says Singularity is free. Rule: a stop Claude didn't send = ask before restarting.
 
 **2026-12-10 19:10: LK only for now (Stephen: too many runes needed for gear; Andariel later, with him watching to fix the never-finds-her fights). Filter: Hunter's Bow runeword-target rules off and loot.rw_targets_active 0 (Stephen: scythes first, for Insight and Infinity's Conviction); Grim Scythe / Giant Thresher stay. Installed on GLaDOS; Singularity still needs tools/install_filter.py. Unique bows (Chronicle) still shown.**
