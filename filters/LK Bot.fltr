@@ -270,7 +270,10 @@
             ],
             "equipmentItemCode": [
                 "lbt",
+                "mgl",
+                "oba",
                 "pa9",
+                "tbl",
                 "uap",
                 "uhb",
                 "uhm",
@@ -292,7 +295,9 @@
                 "set"
             ],
             "equipmentItemCode": [
-                "xtb"
+                "uth",
+                "xtb",
+                "zmb"
             ]
         },
         {

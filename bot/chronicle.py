@@ -106,10 +106,18 @@ TARGET_UNIQUES = {
     "lbt": "Hotspur (+45% fire res, +15% max fire res): over Goblin Toe until Aldur's",
     "xlb": "Infernostride (+30% fire res, +10% max fire res): over Goblin Toe until Aldur's",
     "xvb": "Waterwalk (+45-65 life, +5% max fire res, 20% FRW): over Goblin Toe until Aldur's",
+    # Magic find best in slot (Stephen 2026-12-12: "add best in slot items for magic finding ... like chance guards and
+    # goldwrap"). Shako, War Traveler above; Nagelring / Constricting Ring: unique-ring rule; Gheed's: Show charms.
+    "mgl": "Chance Guards (25-40% MF, 200% gold)",
+    "tbl": "Goldwrap (30% MF, 50-80% gold, 10% IAS)",
+    "oba": "The Oculus (50% MF, +3 Sorceress, 30% FCR)",
 }
 # Set items shown whether or not the Chronicle has them, by base code (same idea as TARGET_UNIQUES).
 TARGET_SETS = {
     "xtb": "Aldur's Advance (+40-50% fire res, +50 life, 40% FRW): Smoked's boots (Blizzaga wears the only one)",
+    # Magic find (Stephen 2026-12-12, with TARGET_UNIQUES' MF block): the Tal Rasha pieces that carry MF themselves
+    "uth": "Tal Rasha's Howling Wind (88% MF, +40 all res)",
+    "zmb": "Tal Rasha's Fire-Spun Cloth (10-15% MF)",
 }
 # Removed on regenerating. Gems: "Show flawless and perfect gems" (his) plus "Show lower gems" (2026-11-07,
 # for cube recipes) are kept as they are; these old names showed the lower grades.

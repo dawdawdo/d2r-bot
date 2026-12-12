@@ -1,5 +1,11 @@
 
 
+
+## 2026-12-12: MF best in slot added to the filter (NOT installed yet)
+- Stephen asked for MF best-in-slot items. Added to TARGET_UNIQUES (bot/chronicle.py) and to filters/LK Bot.fltr: Chance Guards (mgl), Goldwrap (tbl), The Oculus (oba). Added to TARGET_SETS: Tal Rasha's Howling Wind (uth, 88% MF), Tal Rasha's Fire-Spun Cloth (zmb).
+- Already shown before this: Shako, War Traveler, unique rings (Nagelring, Constricting Ring), charms (Gheed's).
+- **Install with tools/install_filter.py once D2R is closed on both machines.** The .fltr sits in the synced saves folder, and Stephen was playing on Singularity when this was made.
+
 ## 2026-12-11: socketed rune/gem bonuses on the armory item lines
 - The save stores no stats for socketed runes or gems, runeword or not. bot/gear.py (the character summary and MF total) already added them, but the item lines didn't: Spirit showed no resistance, a Shako with an Ist showed 50% MF.
 - New bot/sockets.py `socket_bonus(item)` reads gems.txt by slot (weapon / helm and armor / shield). gear.py, mf.py (the per-item MF breakdown in the run log) and armory/inv.py all use it. inv.py imports it itself, so the long-running supervisor picks up the fix without a restart. Item lines now merge duplicate stats and show jewel stats too.
