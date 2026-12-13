@@ -1,3 +1,14 @@
+## 2026-12-13 13:52: GLaDOS heat step 2 done; Blizzaga's Cold Rupture swapped; LK running
+- Baseline, uncapped, LK 13:25-13:40 (steady): CPU 94.1 C mean / 97 max, GPU 87.7 / 92 (logs/temps.csv).
+- Options > Video through the menu (new tools/options_probe.py; read-only Settings.json check): Framerate Cap 0 -> 60.
+  The slider's left arrow at (708, 416) on the Video tab (550, 112): from 0 (unlimited) one click wraps to 300, then
+  ~2-6 per click. Everything else was already Low; Transparency stays HIGH (its left arrow is greyed out). VSync off.
+- NEXT: compare temps after ~20 min capped (`tools/temp_log.py --summary`, or awk the 13:55+ rows); watch LK success.
+- Stephen made a Crafted Cold Rupture (-70 cold res, +54 life, 24 MF, +10 % cold dmg): tools/charm_swap.py (ctrl+clicks
+  only) put it in Blizzaga's inventory (6, 0) and her plain Cold Rupture (-84 cold res) on shared page 2 (2, 0). Her
+  game started in Act 4 (Pandemonium Fortress): the tool waypoints to Kurast Docks. Life 548 -> 614.
+- Shared page 2 also holds two Crafted Flame Rifts; Damon (Warlock) carries a plain Flame Rift (Stephen's call).
+
 ## 2026-12-13 08:55: GLaDOS heat; PLAN FOR THE NEXT START (Stephen OK'd 1 + 2, "wait until the next game start")
 - Bot stopped 08:48 for Stephen (Singularity). Right after the session: CPU package 92 C (throttle 100), GPU 88 C; 1 min idle: 78 / 76.
 - Cause: GLaDOS D2R has VSync 0 and Framerate Cap 0 (uncapped). Laptop is on a stand, bottom clear.
