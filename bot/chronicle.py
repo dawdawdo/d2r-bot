@@ -25,7 +25,9 @@ from .config import ROOT
 
 MAGIC = bytes.fromhex("c0edeac0")
 RECORD = 10
-MAX_SET_ID, MAX_UNIQUE_ID, MIN_RUNEWORD_ID = 139, 437, 20000
+# Runeword ids are mostly 20xxx and 27xxx (bot/rw_targets.py), but one has been 10910 since 2026-12-04, which made every
+# parse fail for 8 days (the filter's missing lists went stale). Only require them to be above the unique range.
+MAX_SET_ID, MAX_UNIQUE_ID, MIN_RUNEWORD_ID = 139, 437, 438
 QUEST = {"Staff of Kings", "Horadric Staff", "Hell Forge Hammer", "KhalimFlail", "SuperKhalimFlail"}
 STASH_FILE = "ModernSharedStashSoftCoreV2.d2i"
 

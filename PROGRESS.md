@@ -1,7 +1,13 @@
 
 
 
-## 2026-12-12: MF best in slot added to the filter (NOT installed yet)
+## 2026-12-12 evening: Chronicle parse fixed; regenerated filter NOT installed yet
+- `tools/chronicle_filter.py` had failed since 2026-12-04 ("Chronicle split looks wrong"): one runeword record has id 10910, below the old 20000 floor. The split itself (sets = header - 1, uniques, runewords, 0 terminator) is still right, so runeword ids now only need to be above the unique range (bot/chronicle.py).
+- Regenerated filters/LK Bot.fltr: it only drops items found since 12-04 (sets lbl, uh9; uniques 7lw 9m9 amf lgl qui utc wst; RW base hbw). Chronicle: uniques 305/398, sets 120/135, runewords 62.
+- Stephen asked why Sander's Riprap keeps showing: it's Heavy Boots (vbt), the same base as Cow King's Hoofs, which is still missing. Filters match by base, so it can't be told apart.
+- **Install with tools/install_filter.py once D2R is closed on both machines** (Stephen is playing on Singularity).
+
+## 2026-12-12: MF best in slot added to the filter (installed 13:22)
 - Stephen asked for MF best-in-slot items. Added to TARGET_UNIQUES (bot/chronicle.py) and to filters/LK Bot.fltr: Chance Guards (mgl), Goldwrap (tbl), The Oculus (oba). Added to TARGET_SETS: Tal Rasha's Howling Wind (uth, 88% MF), Tal Rasha's Fire-Spun Cloth (zmb).
 - Already shown before this: Shako, War Traveler, unique rings (Nagelring, Constricting Ring), charms (Gheed's).
 - **Install with tools/install_filter.py once D2R is closed on both machines.** The .fltr sits in the synced saves folder, and Stephen was playing on Singularity when this was made.

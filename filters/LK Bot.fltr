@@ -324,7 +324,6 @@
                 "7ha",
                 "7kr",
                 "7ls",
-                "7lw",
                 "7p7",
                 "7pa",
                 "7s7",
@@ -335,14 +334,12 @@
                 "7ws",
                 "8ws",
                 "9gs",
-                "9m9",
                 "9sc",
                 "9vo",
                 "9wn",
                 "9yw",
                 "am9",
                 "amd",
-                "amf",
                 "bac",
                 "bad",
                 "bae",
@@ -352,12 +349,10 @@
                 "dre",
                 "hax",
                 "lea",
-                "lgl",
                 "nef",
                 "obf",
                 "pa9",
                 "pae",
-                "qui",
                 "sbw",
                 "scp",
                 "sst",
@@ -371,7 +366,6 @@
                 "umg",
                 "urn",
                 "utb",
-                "utc",
                 "uul",
                 "uvb",
                 "uvc",
@@ -380,7 +374,6 @@
                 "wae",
                 "waf",
                 "wnd",
-                "wst",
                 "xcl",
                 "xhl",
                 "xhm",
@@ -406,13 +399,11 @@
                 "7ws",
                 "cap",
                 "ci3",
-                "lbl",
                 "lbt",
                 "lea",
                 "lrg",
                 "paf",
                 "uar",
-                "uh9",
                 "uth",
                 "vbt"
             ]
@@ -512,30 +503,6 @@
             ],
             "equipmentItemCode": [
                 "ci3"
-            ]
-        },
-        {
-            "name": "Show Chronicle RW bases",
-            "enabled": false,
-            "ruleType": "show",
-            "filterEtherealSocketed": false,
-            "equipmentRarity": [
-                "normal"
-            ],
-            "equipmentItemCode": [
-                "hbw"
-            ]
-        },
-        {
-            "name": "Show socketed Chronicle RW bases",
-            "enabled": false,
-            "ruleType": "show",
-            "filterEtherealSocketed": true,
-            "equipmentRarity": [
-                "normal"
-            ],
-            "equipmentItemCode": [
-                "hbw"
             ]
         },
         {
