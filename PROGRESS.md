@@ -1,3 +1,14 @@
+## 2026-12-13 08:55: GLaDOS heat; PLAN FOR THE NEXT START (Stephen OK'd 1 + 2, "wait until the next game start")
+- Bot stopped 08:48 for Stephen (Singularity). Right after the session: CPU package 92 C (throttle 100), GPU 88 C; 1 min idle: 78 / 76.
+- Cause: GLaDOS D2R has VSync 0 and Framerate Cap 0 (uncapped). Laptop is on a stand, bottom clear.
+- `tools/temp_log.py` runs in the background (logs/temps.csv every 30 s, `--summary` per hour while D2R runs).
+- Next start, in order: (a) ~20 min of LK uncapped for a baseline; (b) stop, then through the game's Options > Video
+  menu (gamesettings.py rule: never write Settings.json) set Framerate Cap 60 (or 30) and lower Atmospherics,
+  Transparency, Texture, Anti-Aliasing, Ambient Occlusion; keep VSync off (docs/glados.md: VSync on added input lag);
+  (c) resume, compare temps, and watch LK success / tooltip and template finds: quality changes can move templates,
+  so put a setting back if runs start failing. Re-check tools/tp_rate.py with the cap.
+- Not done: Turbo Boost off (needs root: Stephen's call).
+
 
 
 
