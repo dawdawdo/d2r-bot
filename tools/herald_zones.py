@@ -67,6 +67,28 @@ TZ_NAMES = {  # descriptive names for each Terror Zone (the areas it covers), by
 }
 
 
+# Waypoint order through each act (one game, every act terrorized with a shard): the route the Heralds tab simulates.
+# zone_data_ids; "Act2-TalRashas-Tomb" stands for the seven tombs, simulated one after another.
+ROUTE = {
+    1: ["Act1-BloodMoor", "Act1-BloodMoor-Cave", "Act1-ColdPlains", "Act1-ColdPlains-Cave", "Act1-BurialGrounds",
+        "Act1-Tristram", "Act1-DarkWood", "Act1-DarkWood-Cave", "Act1-Tower-Wilderness", "Act1-Tower-Cave", "Act1-Tower",
+        "Act1-Monastery-Wilderness", "Act1-Monastery-Cave", "Act1-Barracks", "Act1-Jail", "Act1-Catacombs",
+        "Act1-MooMooFarm"],
+    2: ["Act2-Sewers", "Act2-RockyWaste", "Act2-RockyWaste-Tomb", "Act2-DryHills", "Act2-DryHills-Tomb", "Act2-FarOasis",
+        "Act2-FarOasis-LairA", "Act2-FarOasis-LairB", "Act2-FarOasis-LairC", "Act2-LostCity", "Act2-LostCity-Sewer",
+        "Act2-LostCity-Tomb", "Act2-ArcaneSanctuary-Harem", "Act2-ArcaneSanctuary-Basement", "Act2-ArcaneSanctuary",
+        "Act2-TalRashas", "Act2-TalRashas-Tomb"],
+    3: ["Act3-SpiderForest", "Act3-SpiderForest-Cave1", "Act3-SpiderForest-Cave2", "Act3-GreatMarsh", "Act3-FlayerJungle",
+        "Act3-FlayerJungle-Dungeon1", "Act3-FlayerJungle-Dungeon2", "Act3-Kurast1", "Act3-Kurast2", "Act3-Kurast3",
+        "Act3-KurastSewer", "Act3-KurastTemple", "Act3-Travincal", "Act3-DuranceOfHate"],
+    4: ["Act4_OuterSteppes1", "Act4_OuterSteppes2", "Act4-RiverOfFlame1", "Act4-RiverOfFlame2", "Act4-ChaosSanctuary"],
+    5: ["Act5-BloodyFoothils1", "Act5-BloodyFoothils2", "Act5-BloodyFoothils3", "Act5-ArreatPlateau1", "Act5-ArreatPlateau2",
+        "Act5-CrystallinePassage1", "Act5-CrystallinePassage2", "Act5-GlacialTrail", "Act5-Halls1", "Act5-Halls2",
+        "Act5-Halls3", "Act5-FrozenTundra1", "Act5-FrozenTundra2", "Act5-AncientsWay", "Act5-WorldstoneKeep"],
+}
+SOURCE_URL = "https://www.reddit.com/r/Diablo_2_Resurrected/wiki/pavkes-guides/how-do-heralds-work/"
+
+
 def t5_per_clear(n: int) -> float:
     import herald_markov as hm
 
@@ -111,8 +133,24 @@ def build(game: str) -> dict:
         act = int(z["id"][3])
         acts.setdefault(act, []).append({"id": z["id"], "name": TZ_NAMES.get(z["id"], z["id"]), "herald": herald,
                                          "loose": loose})
+    import herald_markov as hm
+
+    stops = {}
+    for a, zs in acts.items():
+        for z in zs:
+            for h in z["herald"]:
+                parts = ([TOMBS["small"]] * 5 + [TOMBS["big"], TOMBS["real"]]) if h["id"] == "Act2-TalRashas-Tomb" else [h["monsters"]]
+                stops[h["id"]] = {"id": h["id"], "tz": z["name"], "areas": h["areas"], "parts": parts}
+    route = [{"act": a, "stops": [stops[i] for i in ids],
+              "loose": [x for z in acts[a] for x in z["loose"]]} for a, ids in ROUTE.items()]
+    missing = set(stops) - {i for ids in ROUTE.values() for i in ids}
+    if missing:
+        raise SystemExit(f"Herald zones missing from ROUTE: {sorted(missing)}")
     return {"source": "desecratedzones.json, levels.txt, strings/levels.json (game data); monster counts: Pavke's Herald guide",
-            "acts": [{"act": a, "zones": zs} for a, zs in sorted(acts.items())]}
+            "source_url": SOURCE_URL,
+            "model": {"tiers": {t: dict(zip(("slope", "midpoint", "asymptote", "shift"), hm.P[t])) for t in hm.P},
+                      "drop": {t: hm.DROP[t] for t in hm.DROP}},
+            "acts": [{"act": a, "zones": zs} for a, zs in sorted(acts.items())], "route": route}
 
 
 def main() -> int:
