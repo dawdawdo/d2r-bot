@@ -1,3 +1,9 @@
+## 2026-12-13 17:52: Runic Talons (7tw) on the filter, normal + superior (Mosaic +skills hunt); installed on GLaDOS
+- Stephen wants Mosaic claws with better +skills. ThroatCutter's Mosaics: Runic Talons (+1 Royal Strike), Greater Talons
+  (none). The filter shows any white/superior Runic Talons; the +skills are on the item, so Stephen checks each.
+- Regeneration also dropped umg, waf, xtg, uar (Chronicle finds since 12-12). Singularity needs tools/install_filter.py.
+- 30 fps cap results: 122 LK runs since 14:17, 96.7 % ok (uncapped 12-10..13: 95.4 %), 103 s avg (was 120).
+
 ## 2026-12-13 13:52: GLaDOS heat step 2 done; Blizzaga's Cold Rupture swapped; LK running
 - Baseline, uncapped, LK 13:25-13:40 (steady): CPU 94.1 C mean / 97 max, GPU 87.7 / 92 (logs/temps.csv).
 - Options > Video through the menu (new tools/options_probe.py; read-only Settings.json check): Framerate Cap 0 -> 60.

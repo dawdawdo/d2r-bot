@@ -55,6 +55,10 @@ RUNEWORD_BASES = {
     "crs": "Crystal Sword",
     "9wc": "Grim Scythe",
     "7wc": "Giant Thresher",
+    # 2026-12-13 Stephen: Mosaic claws for more +skills. ThroatCutter's two Mosaics are in Runic Talons (+1 Royal Strike)
+    # and Greater Talons (no skills). Runic Talons: the fastest claw (-30) with the best damage of the three-socket
+    # elites. The filter can't see the +skills (rolled on white claws, up to three skills): Stephen checks each one.
+    "7tw": "Runic Talons",
 }
 # 2026-11-30 off (Stephen: "remove any bases ... that I don't need to search for anymore"; the Chronicle queue's
 # next base is the Hunter's Bow): Monarch (added back 11-25 for a 35 % FCR Spirit: Blizzaga has one now), Grim Scythe +
@@ -62,7 +66,7 @@ RUNEWORD_BASES = {
 # 5-socket one is in the stash for Smoked's swap; Ohm comes from 4 Gul).
 # Normal quality shows for all of them. Stephen wants these for socketing, and the cube's recipe doesn't take
 # superiors. Diadems are the exception: they're for Charsi's imbue, which does.
-SUPERIOR_BASES = {"ci3"}
+SUPERIOR_BASES = {"ci3", "7tw"}
 
 RULE_UNIQUES = "Show Chronicle missing uniques"
 RULE_SETS = "Show Chronicle missing sets"

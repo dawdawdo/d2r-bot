@@ -363,7 +363,6 @@
                 "uit",
                 "uld",
                 "ulm",
-                "umg",
                 "urn",
                 "utb",
                 "uul",
@@ -372,14 +371,12 @@
                 "vip",
                 "wac",
                 "wae",
-                "waf",
                 "wnd",
                 "xcl",
                 "xhl",
                 "xhm",
                 "xmb",
                 "xtb",
-                "xtg",
                 "ywn"
             ]
         },
@@ -403,7 +400,6 @@
                 "lea",
                 "lrg",
                 "paf",
-                "uar",
                 "uth",
                 "vbt"
             ]
@@ -458,6 +454,7 @@
                 "normal"
             ],
             "equipmentItemCode": [
+                "7tw",
                 "7wc",
                 "9wc",
                 "ci3",
@@ -474,6 +471,7 @@
                 "normal"
             ],
             "equipmentItemCode": [
+                "7tw",
                 "7wc",
                 "9wc",
                 "ci3",
@@ -490,6 +488,7 @@
                 "hiQuality"
             ],
             "equipmentItemCode": [
+                "7tw",
                 "ci3"
             ]
         },
@@ -502,6 +501,7 @@
                 "hiQuality"
             ],
             "equipmentItemCode": [
+                "7tw",
                 "ci3"
             ]
         },
