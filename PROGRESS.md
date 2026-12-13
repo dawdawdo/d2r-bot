@@ -3,7 +3,9 @@
 - Options > Video through the menu (new tools/options_probe.py; read-only Settings.json check): Framerate Cap 0 -> 60.
   The slider's left arrow at (708, 416) on the Video tab (550, 112): from 0 (unlimited) one click wraps to 300, then
   ~2-6 per click. Everything else was already Low; Transparency stays HIGH (its left arrow is greyed out). VSync off.
-- NEXT: compare temps after ~20 min capped (`tools/temp_log.py --summary`, or awk the 13:55+ rows); watch LK success.
+- Result (LK, ~18 min steady each): uncapped CPU 94.1 / GPU 87.7 C; cap 60: 92.6 / 88.0 (D2R still ~3 cores);
+  **cap 30 (14:17, kept): 86.6 / 78.4**, GPU util 80 -> 37 %, D2R ~2 cores. 12/12 LK runs ok at 30, ~100 s each as before.
+  From 60, 15 left-arrow clicks reached 30. Next lever if needed: Turbo Boost off (root, Stephen's call).
 - Stephen made a Crafted Cold Rupture (-70 cold res, +54 life, 24 MF, +10 % cold dmg): tools/charm_swap.py (ctrl+clicks
   only) put it in Blizzaga's inventory (6, 0) and her plain Cold Rupture (-84 cold res) on shared page 2 (2, 0). Her
   game started in Act 4 (Pandemonium Fortress): the tool waypoints to Kurast Docks. Life 548 -> 614.
