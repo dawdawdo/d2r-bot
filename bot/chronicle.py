@@ -127,6 +127,9 @@ TARGET_SETS = {
     # Magic find (Stephen 2026-12-12, with TARGET_UNIQUES' MF block): the Tal Rasha pieces that carry MF themselves
     "uth": "Tal Rasha's Howling Wind (88% MF, +40 all res)",
     "zmb": "Tal Rasha's Fire-Spun Cloth (10-15% MF)",
+    # 2026-12-14 Stephen: Shamelock no longer has the IK maul (he wears Pillar, Forge, Detail, Will; Soul Cage is in the
+    # shared stash). Level 76 to wear.
+    "7m7": "Immortal King's Stone Crusher (Ogre Maul): Shamelock's full IK set",
 }
 # Removed on regenerating. Gems: "Show flawless and perfect gems" (his) plus "Show lower gems" (2026-11-07,
 # for cube recipes) are kept as they are; these old names showed the lower grades.

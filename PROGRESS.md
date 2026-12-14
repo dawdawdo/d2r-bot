@@ -1,6 +1,7 @@
 ## 2026-12-14 12:17: Flail (fla) back on the filter for Damon's Heart of the Oak; NOT installed yet
 - Stephen: the stash HotO is Smoked's; Damon needs his own (4 os Flail, 41 Str / 35 Dex base). Polearms (Grim Scythe,
   Giant Thresher) stay on: Myrissa's merc needs a 4 os one for Infinity. Regeneration also dropped "lea" (Chronicle find).
+- 12:40: IK Stone Crusher (7m7, Ogre Maul) added to TARGET_SETS for Shamelock's full IK set.
 - Install with tools/install_filter.py once D2R is closed on both machines (Stephen was on Singularity; bot stopped
   08:16). Then restart LK.
 
