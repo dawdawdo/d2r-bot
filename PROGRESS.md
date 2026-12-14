@@ -1,3 +1,9 @@
+## 2026-12-14 12:17: Flail (fla) back on the filter for Damon's Heart of the Oak; NOT installed yet
+- Stephen: the stash HotO is Smoked's; Damon needs his own (4 os Flail, 41 Str / 35 Dex base). Polearms (Grim Scythe,
+  Giant Thresher) stay on: Myrissa's merc needs a 4 os one for Infinity. Regeneration also dropped "lea" (Chronicle find).
+- Install with tools/install_filter.py once D2R is closed on both machines (Stephen was on Singularity; bot stopped
+  08:16). Then restart LK.
+
 ## 2026-12-13 17:52: Runic Talons (7tw) on the filter, normal + superior (Mosaic +skills hunt); installed on GLaDOS
 - Stephen wants Mosaic claws with better +skills. ThroatCutter's Mosaics: Runic Talons (+1 Royal Strike), Greater Talons
   (none). The filter shows any white/superior Runic Talons; the +skills are on the item, so Stephen checks each.

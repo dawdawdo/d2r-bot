@@ -59,6 +59,9 @@ RUNEWORD_BASES = {
     # and Greater Talons (no skills). Runic Talons: the fastest claw (-30) with the best damage of the three-socket
     # elites. The filter can't see the +skills (rolled on white claws, up to three skills): Stephen checks each one.
     "7tw": "Runic Talons",
+    # 2026-12-14 Stephen: Flail back on for a second Heart of the Oak (Damon; the stash one is Smoked's). Needs 4 os
+    # (Flail max 5); the filter can't see the count. Requirements 41 Str / 35 Dex.
+    "fla": "Flail",
 }
 # 2026-11-30 off (Stephen: "remove any bases ... that I don't need to search for anymore"; the Chronicle queue's
 # next base is the Hunter's Bow): Monarch (added back 11-25 for a 35 % FCR Spirit: Blizzaga has one now), Grim Scythe +
