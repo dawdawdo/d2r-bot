@@ -27,6 +27,10 @@ teleport to super-chest huts → open chests → pick up filtered items → save
 - Hotkeys: Teleport on right-click skill, potions on 1–4, Alt shows item labels.
 - Sorc is in Act 3 with the Lower Kurast waypoint, playing Hell.
 
+## Game facts (from Stephen; this D2R version)
+- **Worldstone Shards terrorize a whole act** (Stephen, 2026-12-15). He picks the act instead of waiting for the
+  hourly rotation, e.g. Act I for Andariel (not fire immune) + Cows at players 8 to level Damon (fire Warlock).
+
 ## Stack
 Use the existing conda env `d2r` (Python 3.12). Do not create a venv. Install packages with
 pip inside that env and record them in `requirements.txt`: `mss` (or `dxcam` if faster),
