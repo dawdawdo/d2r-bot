@@ -1,3 +1,10 @@
+## 2026-12-15 08:35: Mephisto (Hell, Blizzaga) for Immortal King's Stone Crusher
+- Stephen: bosses for the IK maul (Shamelock now lvl 76, 5/6 IK). 7m7 set qlvl 37, but the base is the elite Ogre
+  Maul, so NM Andariel (ilvl 49) can't drop it; Hell Meph (ilvl 87) can, and also drops Giant Thresher (7wc, qlvl 85)
+  for Myrissa's merc Infinity.
+- LK stopped 07:22 for Stephen's play; Singularity done (saves quiet from 08:31). `--start meph` 08:34.
+- Meph last ran 11-12 (135/150 ok). First runs today: 3 kills / 3 runs, ~170 s each. Fallback: `--start lk`.
+
 ## 2026-12-14 12:17: Flail (fla) back on the filter for Damon's Heart of the Oak; installed 16:02
 - Stephen: the stash HotO is Smoked's; Damon needs his own (4 os Flail, 41 Str / 35 Dex base). Polearms (Grim Scythe,
   Giant Thresher) stay on: Myrissa's merc needs a 4 os one for Infinity. Regeneration also dropped "lea" (Chronicle find).
