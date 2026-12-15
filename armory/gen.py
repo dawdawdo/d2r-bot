@@ -10,7 +10,7 @@ GEMN = {'v':'Amethyst','y':'Topaz','b':'Sapphire','r':'Ruby','g':'Emerald','w':'
 GRADE = {'gc':'Chipped ','gf':'Flawed ','gs':'','gl':'Flawless ','gz':'Flawless ','gp':'Perfect '}
 SK = {int(r['*Id']): r['skill'] for r in csv.DictReader(open('xl/skills.txt', encoding='latin-1'), delimiter='\t') if r.get('*Id','').isdigit()}
 runes = {r: 0 for r in RUNES}; gems = {}; mats = {}
-tab_runes = {}; tab_gems = {}  # the Runes / Gems tabs' stacks alone (bot/cubing.py's floor: 2026-12-03 the totals below
+tab_runes = {}; tab_gems = {}; tab_mats = {}  # the Runes / Gems tabs' stacks alone (bot/cubing.py's floor: 2026-12-03 the totals below
 # also count shared pages and every character's items, so the cube planned Sols the tab didn't have and stopped each pass)
 for t in st:
   for it in t['items']:
@@ -21,7 +21,9 @@ for t in st:
     elif k[:2] in GEMP and k[2:] in GEMN:
       gems[k] = gems.get(k, 0) + n
       if stacked: tab_gems[k] = tab_gems.get(k, 0) + n
-    elif k in MATS: mats[k] = mats.get(k, 0) + n
+    elif k in MATS:
+      mats[k] = mats.get(k, 0) + n
+      if stacked: tab_mats[k] = tab_mats.get(k, 0) + n  # the stash's own stacks (rejuvs: belts count in mats)
 for x in o:
   if x['loc'].startswith('Shared'): continue
   if x['type'] == 'rune': runes[x['name'].replace(' Rune', '')] += 1
@@ -197,7 +199,7 @@ for f in sorted(glob.glob('saves/*.json')):
                     sp=int(st.get(5) or 0), ap=int(st.get(4) or 0)))
   snap = max(snap, ch.get('last_save_time') or 0)
 old.update(items=items, minor=minor, runes=runes, gems=gems, mats=mats, chars=chars, snap=snap * 1000,
-           tabs={'runes': tab_runes, 'gems': tab_gems})
+           tabs={'runes': tab_runes, 'gems': tab_gems, 'mats': tab_mats})
 old['farm']['Stone of Jordan'] = ['+1 to all skills', 'Adds 1-12 lightning damage', '+20 to mana', 'Increase max mana 25%']
 json.dump(old, open('pagedata.json', 'w'), separators=(',', ':'))
 print(len(items), 'items ·', {k: v for k, v in runes.items() if v}, '·', len(chars), 'characters')
