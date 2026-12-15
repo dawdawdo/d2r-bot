@@ -4,7 +4,7 @@ import json, struct, csv, glob, os, re
 o = json.load(open('inventory.json')); st = json.load(open('saves/stash.json')); old = json.load(open('pagedata.json'))
 c = lambda x: struct.pack('<I', x).decode('latin-1').strip()
 RUNES = "El Eld Tir Nef Eth Ith Tal Ral Ort Thul Amn Sol Shael Dol Hel Io Lum Ko Fal Lem Pul Um Mal Ist Gul Vex Ohm Lo Sur Ber Jah Cham Zod".split()
-MATS = ('mbr','dhn','bey','pk1','pk2','pk3','toa','tes','ceh','bet','fed','ua1','ua2','ua3','ua4','ua5','xa1','xa2','xa3','xa4','xa5','rvl','rvs')
+MATS = ('mbr','dhn','bey','pk1','pk2','pk3','toa','tes','ceh','bet','fed','ua1','ua2','ua3','ua4','ua5','xa1','xa2','xa3','xa4','xa5','rvl','rvs','skc','skf','sku','skl','skz')
 GEMP = ('gc','gf','gs','gl','gz','gp')
 GEMN = {'v':'Amethyst','y':'Topaz','b':'Sapphire','r':'Ruby','g':'Emerald','w':'Diamond'}
 GRADE = {'gc':'Chipped ','gf':'Flawed ','gs':'','gl':'Flawless ','gz':'Flawless ','gp':'Perfect '}
