@@ -1,3 +1,7 @@
+## 2026-12-16 10:25: IK Stone Crusher FOUND (Meph); back to LK on Blizzaga
+Meph overnight found Immortal King's Stone Crusher and a second Andariel's Visage (both in shared tab 1). Stephen: back to
+LK. Meph stopped 10:24 (138 kills since 12-15 22:16); `--start lk` 10:25, run 1 ok in 142 s.
+
 ## 2026-12-15 22:16: Meph resumed (Blizzaga); Annihilus moved to her
 Stephen (Baal on ThroatCutter on Singularity, done 19:53): Blizzaga takes the shared stash's Annihilus (ThroatCutter keeps
 her own). tools/charm_swap.py: --out optional, --take-h for 1x1/1x2 charms; `--char Blizzaga --page 2 --take 0,8 --take-h 1`
