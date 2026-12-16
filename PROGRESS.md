@@ -1,3 +1,9 @@
+## 2026-12-15 22:16: Meph resumed (Blizzaga); Annihilus moved to her
+Stephen (Baal on ThroatCutter on Singularity, done 19:53): Blizzaga takes the shared stash's Annihilus (ThroatCutter keeps
+her own). tools/charm_swap.py: --out optional, --take-h for 1x1/1x2 charms; `--char Blizzaga --page 2 --take 0,8 --take-h 1`
+moved it (save confirms Blizzaga:inventory 5,3). First try timed out on the game's intro (fresh launch), retry fine.
+Meph restarted 22:16: runs 1-3 ok (243-332 s; merc died once, revived). Hunt: IK Stone Crusher, 7wc Giant Thresher.
+
 ## 2026-12-15 08:35: Mephisto (Hell, Blizzaga) for Immortal King's Stone Crusher
 - Stephen: bosses for the IK maul (Shamelock now lvl 76, 5/6 IK). 7m7 set qlvl 37, but the base is the elite Ogre
   Maul, so NM Andariel (ilvl 49) can't drop it; Hell Meph (ilvl 87) can, and also drops Giant Thresher (7wc, qlvl 85)

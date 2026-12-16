@@ -68,7 +68,8 @@ def shared_page(bot: Controller, n: int) -> None:
         bot.kill.sleep(0.3)
 
 
-def swap(bot: Controller, st: mw.Steps, out: tuple[int, int], page: int, take: tuple[int, int]) -> dict:
+def swap(bot: Controller, st: mw.Steps, out: tuple[int, int] | None, page: int, take: tuple[int, int],
+         take_h: int = 3) -> dict:
     act, by_wp = spawn_act(bot), False
     if act == 4:  # 2026-12-13: Blizzaga's game started in the Pandemonium Fortress
         open_a4_wp(bot)
@@ -83,18 +84,20 @@ def swap(bot: Controller, st: mw.Steps, out: tuple[int, int], page: int, take: t
     need(open_stash(bot), "stash didn't open")
     shared_page(bot, page)
     a = st.shot(f"stash_page{page}", park=True)
-    need(inv_full(a, *out), f"nothing at inventory {out}")
-    _ctrl_click(bot, *cell_center(out[0], out[1] + 1))          # old charm -> this stash page
-    b = st.shot("old_stashed", park=True)
-    need(inv_free(b, *out), f"inventory {out} still full: the old charm didn't go to the stash (page full?)")
-    moved = float(cv2.absdiff(a[80:470, 20:420], b[80:470, 20:420]).mean())
-    need(stash_diff(a, b, *take) < 3, f"stash cell {take} changed when the old charm went in")
-    _ctrl_click(bot, *stash_center(take[0], take[1] + 1))       # new charm -> inventory
+    b, moved = a, 0.0
+    if out is not None:  # 2026-12-15: --out is optional (Blizzaga takes Annihilus, nothing goes back)
+        need(inv_full(a, *out), f"nothing at inventory {out}")
+        _ctrl_click(bot, *cell_center(out[0], out[1] + 1))          # old charm -> this stash page
+        b = st.shot("old_stashed", park=True)
+        need(inv_free(b, *out), f"inventory {out} still full: the old charm didn't go to the stash (page full?)")
+        moved = float(cv2.absdiff(a[80:470, 20:420], b[80:470, 20:420]).mean())
+        need(stash_diff(a, b, *take, h=take_h) < 3, f"stash cell {take} changed when the old charm went in")
+    _ctrl_click(bot, *stash_center(take[0], take[1] + (1 if take_h == 3 else 0)))  # new charm -> inventory
     c = st.shot("new_in_inventory", park=True)
-    gone = stash_diff(b, c, *take)
+    gone = stash_diff(b, c, *take, h=take_h)
     need(gone > 8, f"stash {take} didn't change ({gone:.1f}): the new charm didn't leave the stash")
     new = occupied(c) - occupied(b)
-    need(len(new) == 3, f"inventory cells newly filled: {sorted(new)} (expected one 1x3 charm; look at the frames)")
+    need(len(new) == take_h, f"inventory cells newly filled: {sorted(new)} (expected one 1x{take_h} charm)")
     close_stash(bot)
     st.shot("closed", park=True)
     return {"stash_changed": round(moved, 2), "take_cell_change": round(gone, 1), "new_at": min(new)}
@@ -104,9 +107,10 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--char", default="")
     ap.add_argument("--difficulty", default="")
-    ap.add_argument("--out", required=True, help="inventory col,row of the charm going to the stash")
+    ap.add_argument("--out", default="", help="inventory col,row of the charm going to the stash")
     ap.add_argument("--page", type=int, required=True, help="shared stash page (1-5) to use")
     ap.add_argument("--take", required=True, help="col,row on that page of the charm coming to the inventory")
+    ap.add_argument("--take-h", type=int, default=3, help="its height in cells (grand 3, large 2, small 1)")
     args = ap.parse_args()
     cell = lambda s: tuple(int(v) for v in s.split(","))  # noqa: E731
     cfg = load_config()
@@ -125,7 +129,7 @@ def main() -> int:
         bot.act = 3
         bot.kill.sleep(2.0)
         st.shot("town", park=True)
-        print(f"RESULT {swap(bot, st, cell(args.out), args.page, cell(args.take))}", flush=True)
+        print(f"RESULT {swap(bot, st, cell(args.out) if args.out else None, args.page, cell(args.take), args.take_h)}", flush=True)
     except BotError as e:
         print(f"stopped: {e}", flush=True)
     finally:
