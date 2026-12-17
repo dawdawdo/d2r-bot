@@ -92,7 +92,10 @@ RULE_TARGET_SETS = "Show target set items"
 RULE_HIDE_CAPPED = "Hide capped essences"
 # Misc items hidden outright (no show rule matches them). Stephen 2026-11-29: "I am capped on essences of suffering (from
 # Andariel). that's fine, but there's no need to collect them anymore (maybe ever)". The other three essences stay.
-HIDE_CAPPED = {"tes": "Twisted Essence of Suffering (Andariel, Duriel)"}
+# 2026-12-17: Charged Essence of Hatred at 99 too; LK drops them, and 17 filled Blizzaga's inventory (runes left on
+# the floor all night), since the stowaway never drops orange stack items.
+HIDE_CAPPED = {"tes": "Twisted Essence of Suffering (Andariel, Duriel)",
+               "ceh": "Charged Essence of Hatred (Act III bosses, LK)"}
 # Uniques shown whether or not the Chronicle has them (Stephen 2026-11-25: "leave some uniques on the target loot list
 # even if they are already in my chronicle. For instance, SoJ, Andariel's visage"). By base code: a base shared by
 # several uniques shows them all. Unique rings (SoJ, Bul-Kathos, Raven Frost, Dwarf Star) have their own category rule

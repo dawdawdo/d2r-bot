@@ -342,7 +342,6 @@
                 "am9",
                 "amd",
                 "bac",
-                "bad",
                 "bae",
                 "buc",
                 "ci3",
@@ -373,8 +372,6 @@
                 "wnd",
                 "xcl",
                 "xhl",
-                "xhm",
-                "xmb",
                 "xtb",
                 "ywn"
             ]
@@ -512,6 +509,7 @@
             "ruleType": "hide",
             "filterEtherealSocketed": false,
             "itemCode": [
+                "ceh",
                 "tes"
             ]
         }

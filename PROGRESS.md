@@ -1,3 +1,12 @@
+## 2026-12-17 07:45: LK rune loss fixed: Charged Essence of Hatred capped at 99
+Stephen: low rune yield overnight. Cause: the Materials stack of Charged Essence of Hatred (ceh) hit 99 (12-16 morning);
+LK keeps dropping them, the stowaway never drops orange stack items (runes/essences), so 17 piled up in Blizzaga's
+inventory: 2 free cells, ~100 "could not pick up a rune label (inventory full?)" since 12-16 07:00 (5/35/25/32/6 per
+session). Fix: ceh added to chronicle.HIDE_CAPPED (filter reinstalled, D2R closed, Singularity idle since 12-15 19:53);
+new tools/drop_like.py (match a reference cell's icon, drop through town.drop_cells; 0.75 cut: essences 0.83-1.0,
+others <= 0.55) dropped the 17. LK restarted. TODO: the stowaway could warn loudly when orange items stay stuck
+(it logged "stash page full?" 9x a session); watch "could not pick up a rune" count next session.
+
 ## 2026-12-16 10:25: IK Stone Crusher FOUND (Meph); back to LK on Blizzaga
 Meph overnight found Immortal King's Stone Crusher and a second Andariel's Visage (both in shared tab 1). Stephen: back to
 LK. Meph stopped 10:24 (138 kills since 12-15 22:16); `--start lk` 10:25, run 1 ok in 142 s.
