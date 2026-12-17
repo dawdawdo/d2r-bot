@@ -295,8 +295,8 @@
                 "set"
             ],
             "equipmentItemCode": [
-                "7m7",
                 "uth",
+                "xsk",
                 "xtb",
                 "zmb"
             ]
@@ -329,7 +329,6 @@
                 "7pa",
                 "7s7",
                 "7sc",
-                "7wa",
                 "7wc",
                 "7wh",
                 "7ws",
@@ -372,8 +371,7 @@
                 "wnd",
                 "xcl",
                 "xhl",
-                "xtb",
-                "ywn"
+                "xtb"
             ]
         },
         {
