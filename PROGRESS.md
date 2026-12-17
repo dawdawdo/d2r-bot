@@ -4,7 +4,9 @@ LK keeps dropping them, the stowaway never drops orange stack items (runes/essen
 inventory: 2 free cells, ~100 "could not pick up a rune label (inventory full?)" since 12-16 07:00 (5/35/25/32/6 per
 session). Fix: ceh added to chronicle.HIDE_CAPPED (filter reinstalled, D2R closed, Singularity idle since 12-15 19:53);
 new tools/drop_like.py (match a reference cell's icon, drop through town.drop_cells; 0.75 cut: essences 0.83-1.0,
-others <= 0.55) dropped the 17. LK restarted. TODO: the stowaway could warn loudly when orange items stay stuck
+others <= 0.55) dropped the 17. LK restarted. RULE (Stephen 12-17): gems whose stack is full go to the shared stash, never dropped (today the
+stowaway drops non-orange full-stack items; ctrl+click always targets the Gems tab, so this needs pick-up + place on a
+shared page; not built yet, biggest gem stack 42/99). TODO: the stowaway could warn loudly when orange items stay stuck
 (it logged "stash page full?" 9x a session); watch "could not pick up a rune" count next session.
 
 ## 2026-12-16 10:25: IK Stone Crusher FOUND (Meph); back to LK on Blizzaga
