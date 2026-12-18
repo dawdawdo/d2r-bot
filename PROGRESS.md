@@ -1,3 +1,7 @@
+## 2026-12-18 09:10: NEXT BUILD: grand charm auto-reroll (Stephen: "It's worth it")
+Gems overflow from LK. Plan: cube top grade -> Perfect for surplus (flawless reserve kept for Lo+ upgrades), then 3 perfect + spare magic GC on town visits; read the result tooltip (pixels); stash keepers, reroll the rest.
+Keep = any GC on a wanted tab: Barbarian Combat (Shamelock; no Warcries), Amazon Javelin & Spear (Myrissa), Warlock tab 3 (Damon), Paladin Combat (Smoked), Assassin Martial Arts (ThroatCutter), Sorceress Cold (Blizzaga), Necro Poison & Bone (Malbec), Druid Elemental (Skeld, pending his confirmation). Bonus suffixes: 41-45 / 36-40 life (ilvl 95+ / 88+), 12 FHR, 7 FRW. Odds: ~1 in 40 rerolls hits a wanted tab.
+
 ## 2026-12-18 08:22: stopped for Stephen (LK ran from 12-17 20:39); D2R closed on GLaDOS
 FIXED 08:45: Civerb's Ward (set id 0) was found 02-20 (Stephen's in-game Chronicle). Both Chronicle readers (bot/chronicle.py, armory/chron.py) read the entries 4 bytes late (real entry: u32 id, u16 monster, u32 minutes, from +20); only set 0 was lost. Sets now 122/135. Repo filter regenerated (lrg rule gone); INSTALL PENDING: needs D2R closed on both machines (`python tools/chronicle_filter.py --install`). tests: test_runeword_bases_shown_after_hide_all_gear was already failing (stale base list: fla, 7tw).
 
