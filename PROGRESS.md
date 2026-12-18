@@ -1,3 +1,6 @@
+## 2026-12-18 08:22: stopped for Stephen (LK ran from 12-17 20:39); D2R closed on GLaDOS
+Open: Civerb's Ward (set id 0) is missing from the parsed Chronicle; Stephen is checking the in-game Chronicle. If it shows found, parse_chronicle drops a real id-0 record as the "trailer".
+
 ## 2026-12-17 20:40: "Loose ends" chart on the site's Plan tab
 bot/questlog.py reads quests and waypoints from the parsed saves; bot.armory.build() adds them to pagedata.json as `todo` (characters level 75+): Larzuk socket, Akara respec, Charsi imbue, Anya personalize and other pending rewards per difficulty, unfinished quests, missing waypoints. Updates on every armory rebuild. Supervisor daemon restarted to load it (desired.json still run:false).
 
