@@ -1,3 +1,9 @@
+## 2026-12-17 18:57: stopped for Stephen (Shamelock to Baal); filter reviewed, kept as is
+Tal Rasha's Horadric Crest (xsk) added to TARGET_SETS and installed 17:45 (IK Stone Crusher target removed: found).
+Sweep offered (Crystal Sword, Grim Scythe, Archon Plate + cracked, Runic Talons, Dracul's, Hotspur/Infernostride/
+Waterwalk, Thundergod's, Verdungo's): Stephen 18:58 "I don't see anything to remove at this point". Don't re-propose
+these unless something changes. LK 17:45-18:56: 31/32 ok, 0 runes left on the floor. Bot stopped, D2R closed.
+
 ## 2026-12-17 07:45: LK rune loss fixed: Charged Essence of Hatred capped at 99
 Stephen: low rune yield overnight. Cause: the Materials stack of Charged Essence of Hatred (ceh) hit 99 (12-16 morning);
 LK keeps dropping them, the stowaway never drops orange stack items (runes/essences), so 17 piled up in Blizzaga's
