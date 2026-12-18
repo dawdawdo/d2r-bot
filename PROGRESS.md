@@ -1,3 +1,6 @@
+## 2026-12-17 20:40: "Loose ends" chart on the site's Plan tab
+bot/questlog.py reads quests and waypoints from the parsed saves; bot.armory.build() adds them to pagedata.json as `todo` (characters level 75+): Larzuk socket, Akara respec, Charsi imbue, Anya personalize and other pending rewards per difficulty, unfinished quests, missing waypoints. Updates on every armory rebuild. Supervisor daemon restarted to load it (desired.json still run:false).
+
 ## 2026-12-17 18:57: stopped for Stephen (Shamelock to Baal); filter reviewed, kept as is
 Tal Rasha's Horadric Crest (xsk) added to TARGET_SETS and installed 17:45 (IK Stone Crusher target removed: found).
 Sweep offered (Crystal Sword, Grim Scythe, Archon Plate + cracked, Runic Talons, Dracul's, Hotspur/Infernostride/
