@@ -33,7 +33,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import d2save, savewatch
+from . import d2save, questlog, savewatch
 from .config import ROOT, load_config
 
 log = logging.getLogger("bot.armory")
@@ -80,15 +80,21 @@ def build(backup: Path) -> Path:
         shutil.copy2(A / f, WORK / f)
     shutil.copy2(A / "pagedata.json", WORK / "pagedata.json")
     shutil.copy2(A / "pagedata.json", WORK / "prev.json")
+    parsed = {}
     for d2s in sorted(backup.glob("*.d2s")):
-        _dump(d2save.read_d2s(d2s), saves / f"{d2s.stem}.json")
+        if ".sync-conflict-" in d2s.name:
+            continue
+        parsed[d2s.stem] = d2save.read_d2s(d2s)
+        _dump(parsed[d2s.stem], saves / f"{d2s.stem}.json")
     _dump(d2save.read_d2i(backup / STASH), saves / "stash.json")
     py = sys.executable
     _run([py, "inv.py", "."])
     _run([py, "gen.py"])
     _run([py, "chron.py", str(backup / STASH)], WORK / "chron.json")
     _run([py, "build.py"])
-    json.loads((WORK / "pagedata.json").read_text())  # sanity: valid before it replaces the last good one
+    page = json.loads((WORK / "pagedata.json").read_text())  # sanity: valid before it replaces the last good one
+    page["todo"] = questlog.summary(parsed)  # Plan tab: unclaimed rewards, open quests, missing waypoints
+    _dump(page, WORK / "pagedata.json")
     shutil.copy2(WORK / "pagedata.json", A / "pagedata.json")
     return A / "pagedata.json"
 
