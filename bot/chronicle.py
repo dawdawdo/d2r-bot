@@ -155,18 +155,21 @@ def parse_chronicle(data: bytes) -> Chronicle:
     at = data.rfind(MAGIC)
     if at < 0:
         raise ValueError("no Chronicle section in this file")
-    version, head_sets, n_uniques, n_runewords = struct.unpack_from("<4H", data, at + 4)
+    version, n_sets, n_uniques, n_runewords = struct.unpack_from("<4H", data, at + 4)
     if version != 1:
         raise ValueError(f"unknown Chronicle version {version}")
-    n_sets = head_sets - 1  # the header's first count includes the (0, t, 0) trailer (checked against the tables)
+    # A 20-byte header, then one RECORD per entry: u32 id, u16 the monster that dropped it, u32 first found (minutes
+    # since 1970). Until 2026-12-18 this read (u16, u32, u32) from +24, 4 bytes late: every id came out one entry
+    # late, so the first set entry (Civerb's Ward, set id 0, Stephen's from 02-20) was lost and a "(0, t, 0)
+    # trailer" seemed to sit at the end.
     total = n_sets + n_uniques + n_runewords
-    start = at + 24
-    if start + (total + 1) * RECORD > len(data):
+    start = at + 20
+    if start + total * RECORD + 4 > len(data):
         raise ValueError(f"Chronicle section too short for {total} records")
-    ids = [struct.unpack_from("<HII", data, start + i * RECORD)[2] for i in range(total + 1)]
-    sets, uniques, runewords = ids[:n_sets], ids[n_sets : n_sets + n_uniques], ids[n_sets + n_uniques : total]
+    ids = [struct.unpack_from("<I", data, start + i * RECORD)[0] for i in range(total)]
+    sets, uniques, runewords = ids[:n_sets], ids[n_sets : n_sets + n_uniques], ids[n_sets + n_uniques :]
     if (max(sets, default=0) > MAX_SET_ID or max(uniques, default=0) > MAX_UNIQUE_ID
-            or min(runewords, default=MIN_RUNEWORD_ID) < MIN_RUNEWORD_ID or ids[total] != 0):
+            or min(runewords, default=MIN_RUNEWORD_ID) < MIN_RUNEWORD_ID):
         raise ValueError(f"Chronicle split looks wrong: {n_sets}/{n_uniques}/{n_runewords}; recheck the format")
     return Chronicle(set(sets), set(uniques), set(runewords))
 

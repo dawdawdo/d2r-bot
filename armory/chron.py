@@ -1,7 +1,9 @@
 import struct,csv,json,glob,sys
 D=open(sys.argv[1],'rb').read(); m=D.rfind(b'\xc0\xed\xea\xc0')
-ver,h1,h2,h3=struct.unpack('<HHHH',D[m+4:m+12]); p=m+14
-R=[struct.unpack('<HII',D[p+10*i:p+10*i+10]) for i in range(h1+h2+h3)]
+ver,h1,h2,h3=struct.unpack('<HHHH',D[m+4:m+12]); p=m+20
+# entry = u32 id, u16 monster, u32 first found (min since 1970), from +20; kept as (monster, found, id). Read from +14
+# before 2026-12-18, which gave set 0 (Civerb's Ward) the header's zeros as its date, so it was dropped as unfound.
+R=[(b,c,a) for a,b,c in (struct.unpack('<IHI',D[p+10*i:p+10*i+10]) for i in range(h1+h2+h3))]
 S=R[:h1];U=R[h1:h1+h2];W=R[h1+h2:]
 xr=lambda f: list(csv.DictReader(open('xl/'+f,encoding='latin-1'),delimiter='\t'))
 # quest items (Amulet of the Viper, Staff of Kings, Horadric Staff, Hellforge Hammer, Khalim's Flail / Will) sit in

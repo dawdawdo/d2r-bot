@@ -21,10 +21,12 @@ SNAP_SET = set("6cs 7gd 7qr 7wd 7ws aar amu ba5 cap ci3 ful gsc lbl lbt lea lgl 
 
 
 def synthetic_stash(sets: list[int], uniques: list[int], runewords: list[int]) -> bytes:
-    """A shared stash's last section in the Nov 4 layout. Built here so no real save lands in the repo."""
-    records = [(1, 29500000, i) for i in [*sets, *uniques, *runewords]] + [(0, 29500000, 0)]
-    head = cf.MAGIC + struct.pack("<4H", 1, len(sets) + 1, len(uniques), len(runewords))
-    return b"\x55\xaa\x55\xaa junk" + head.ljust(24, b"\0") + b"".join(struct.pack("<HII", *r) for r in records)
+    """A shared stash's last section (20-byte header, then u32 id, u16 monster, u32 minutes). Built here so no real
+    save lands in the repo."""
+    records = [(i, 1, 29500000) for i in [*sets, *uniques, *runewords]]
+    head = cf.MAGIC + struct.pack("<4H", 1, len(sets), len(uniques), len(runewords))
+    return (b"\x55\xaa\x55\xaa junk" + head.ljust(20, b"\0") + b"".join(struct.pack("<IHI", *r) for r in records)
+            + bytes(64))
 
 
 @pytest.fixture(scope="module")
@@ -61,7 +63,7 @@ def test_quest_items_never_missing(data):
 def test_unknown_layout_refused():
     raw = bytearray(synthetic_stash(list(range(103)), list(range(203)), [20000, 20001, 20002, 20003, 20004]))
     at = raw.rfind(cf.MAGIC)
-    struct.pack_into("<H", raw, at + 6, 50)  # wrong set count: the split no longer lands on the trailer
+    struct.pack_into("<H", raw, at + 6, 50)  # wrong set count: set ids spill into the runeword part
     with pytest.raises(ValueError):
         cf.parse_chronicle(bytes(raw))
     with pytest.raises(ValueError):

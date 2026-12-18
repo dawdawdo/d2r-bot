@@ -1,5 +1,5 @@
 ## 2026-12-18 08:22: stopped for Stephen (LK ran from 12-17 20:39); D2R closed on GLaDOS
-Open: Civerb's Ward (set id 0) is missing from the parsed Chronicle; Stephen is checking the in-game Chronicle. If it shows found, parse_chronicle drops a real id-0 record as the "trailer".
+FIXED 08:45: Civerb's Ward (set id 0) was found 02-20 (Stephen's in-game Chronicle). Both Chronicle readers (bot/chronicle.py, armory/chron.py) read the entries 4 bytes late (real entry: u32 id, u16 monster, u32 minutes, from +20); only set 0 was lost. Sets now 122/135. Repo filter regenerated (lrg rule gone); INSTALL PENDING: needs D2R closed on both machines (`python tools/chronicle_filter.py --install`). tests: test_runeword_bases_shown_after_hide_all_gear was already failing (stale base list: fla, 7tw).
 
 ## 2026-12-17 20:40: "Loose ends" chart on the site's Plan tab
 bot/questlog.py reads quests and waypoints from the parsed saves; bot.armory.build() adds them to pagedata.json as `todo` (characters level 75+): Larzuk socket, Akara respec, Charsi imbue, Anya personalize and other pending rewards per difficulty, unfinished quests, missing waypoints. Updates on every armory rebuild. Supervisor daemon restarted to load it (desired.json still run:false).
