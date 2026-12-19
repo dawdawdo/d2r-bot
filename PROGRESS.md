@@ -1,3 +1,6 @@
+## 2026-12-18 23:00: Chronicle tab "Runes ready, need a base" (bot/rwneed.py -> pagedata rwf)
+18 missing runewords have every rune on hand; 7 fit a base the filter shows (Diadem, Crystal Sword, Runic Talons, Archon Plate), 11 have none (Beast, Exile, Holy Thunder, Leaf, Memory, Splendor, White, Wrath, Zephyr, Vigilance, Ritual; rw_targets_active is 0 since 12-10). Supervisor restarted for the new armory code (bot session kept running).
+
 ## 2026-12-18 17:14: LK restarted (Stephen done on Singularity; saves quiet since 17:10); run 1 ok
 
 ## 2026-12-18 13:51: stopped for Stephen (LK ran from 11:41, 61/64 ok); D2R closed on GLaDOS

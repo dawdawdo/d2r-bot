@@ -33,7 +33,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from . import d2save, questlog, savewatch
+from . import d2save, questlog, rwneed, savewatch
 from .config import ROOT, load_config
 
 log = logging.getLogger("bot.armory")
@@ -94,6 +94,10 @@ def build(backup: Path) -> Path:
     _run([py, "build.py"])
     page = json.loads((WORK / "pagedata.json").read_text())  # sanity: valid before it replaces the last good one
     page["todo"] = questlog.summary(parsed)  # Plan tab: unclaimed rewards, open quests, missing waypoints
+    try:  # Chronicle tab: runewords with every rune on hand that still need a base, and whether the filter shows one
+        page["rwf"] = rwneed.for_page(load_config(), page, backup / STASH)
+    except Exception as e:  # noqa: BLE001 - never lose the armory over this
+        log.warning("armory: runeword base report failed: %s", e)
     _dump(page, WORK / "pagedata.json")
     shutil.copy2(WORK / "pagedata.json", A / "pagedata.json")
     return A / "pagedata.json"
