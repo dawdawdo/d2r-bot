@@ -59,9 +59,8 @@ RUNEWORD_BASES = {
     # and Greater Talons (no skills). Runic Talons: the fastest claw (-30) with the best damage of the three-socket
     # elites. The filter can't see the +skills (rolled on white claws, up to three skills): Stephen checks each one.
     "7tw": "Runic Talons",
-    # 2026-12-14 Stephen: Flail back on for a second Heart of the Oak (Damon; the stash one is Smoked's). Needs 4 os
-    # (Flail max 5); the filter can't see the count. Requirements 41 Str / 35 Dex.
-    "fla": "Flail",
+    # 2026-12-19 Flail off (Stephen: "Take it out then"): Damon and Smoked each wear a Heart of the Oak, Smoked's Call to
+    # Arms is made, and Skeld (level 1) can borrow one later. Added 12-14 for Damon's HotO.
     # 2026-12-19 Stephen: "add a rondache base to the filter - I want to make him a 2nd spirit" (Smoked: Spirit is
     # Tal Thul Ort Amn, 4 os; every Paladin shield can roll 4). All three tiers; the Targe already shows (Chronicle queue).
     "pa2": "Rondache",

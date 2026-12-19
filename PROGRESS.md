@@ -1,3 +1,5 @@
+## 2026-12-19 08:19: filter regenerated: Rondache bases added (Smoked 2nd Spirit), Flail removed; INSTALL PENDING (Stephen on Singularity). Pre-existing test failures: test_runeword_bases_shown_after_hide_all_gear, test_capped_essences_are_hidden_and_nothing_shows_them (ceh added 12-15, test expects tes only), test_no_stairs_label_even_near_the_mark_still_fails
+
 ## 2026-12-19 07:45: stopped for Stephen (LK from 12-18 17:14, 143/146 ok); D2R closed on GLaDOS. Filter installed 07:46 (six runeword base steps; backup backups/filter-20261219-074636).
 
 ## 2026-12-18 23:09: filter regenerated with all six runeword base steps (rw_targets_active 6): Hunter's Bow, Gnarled Staff, War Scepter, Targe, Bone Wand, Kriss; INSTALL PENDING (D2R closed on both machines)
