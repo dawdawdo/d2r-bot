@@ -318,7 +318,6 @@
                 "7bl",
                 "7cr",
                 "7fl",
-                "7gd",
                 "7gi",
                 "7gm",
                 "7gw",
@@ -337,7 +336,6 @@
                 "9sc",
                 "9vo",
                 "9wn",
-                "9yw",
                 "am9",
                 "amd",
                 "bac",
@@ -498,6 +496,40 @@
             "equipmentItemCode": [
                 "7tw",
                 "ci3"
+            ]
+        },
+        {
+            "name": "Show Chronicle RW bases",
+            "enabled": true,
+            "ruleType": "show",
+            "filterEtherealSocketed": false,
+            "equipmentRarity": [
+                "normal"
+            ],
+            "equipmentItemCode": [
+                "bwn",
+                "cst",
+                "hbw",
+                "kri",
+                "pa1",
+                "wsp"
+            ]
+        },
+        {
+            "name": "Show socketed Chronicle RW bases",
+            "enabled": true,
+            "ruleType": "show",
+            "filterEtherealSocketed": true,
+            "equipmentRarity": [
+                "normal"
+            ],
+            "equipmentItemCode": [
+                "bwn",
+                "cst",
+                "hbw",
+                "kri",
+                "pa1",
+                "wsp"
             ]
         },
         {

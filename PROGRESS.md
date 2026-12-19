@@ -1,3 +1,5 @@
+## 2026-12-18 23:09: filter regenerated with all six runeword base steps (rw_targets_active 6): Hunter's Bow, Gnarled Staff, War Scepter, Targe, Bone Wand, Kriss; INSTALL PENDING (D2R closed on both machines)
+
 ## 2026-12-18 23:00: Chronicle tab "Runes ready, need a base" (bot/rwneed.py -> pagedata rwf)
 18 missing runewords have every rune on hand; 7 fit a base the filter shows (Diadem, Crystal Sword, Runic Talons, Archon Plate), 11 have none (Beast, Exile, Holy Thunder, Leaf, Memory, Splendor, White, Wrath, Zephyr, Vigilance, Ritual; rw_targets_active is 0 since 12-10). Supervisor restarted for the new armory code (bot session kept running).
 

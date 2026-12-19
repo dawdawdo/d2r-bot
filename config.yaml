@@ -239,7 +239,7 @@ loot:
   # visible labels of these colors. Which uniques and sets show is decided only there, per base code:
   # tools/chronicle_filter.py regenerates it from the Chronicle. No item list to keep in step here.
   filter_name: "LK Bot"
-  rw_targets_active: 0     # Chronicle runeword bases shown at once (bot/rw_targets.py QUEUE). 0 since 2026-12-10, Stephen:
+  rw_targets_active: 6     # Chronicle runeword bases shown at once (bot/rw_targets.py QUEUE). 6 since 2026-12-18 (Stephen: "add those to the filter. Let's knock them out"); 0 12-10..12-18, Stephen:
                            #   "remove bows ... focus on scythes for Insight and the Conviction aura first" (11-25 to 12-10: 1, Hunter's Bow)
   rw_target_cap: 2         # ...and only while the stash holds fewer unused copies than this
   chronicle_tables: 'D:/Google_Drive/Projects/D2R_Bot_20260314/Codebase/armory_tools/scanbundle.tgz'
