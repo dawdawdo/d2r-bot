@@ -1,4 +1,4 @@
-## 2026-12-19 07:45: stopped for Stephen (LK from 12-18 17:14, 143/146 ok); D2R closed on GLaDOS. Filter install still pending.
+## 2026-12-19 07:45: stopped for Stephen (LK from 12-18 17:14, 143/146 ok); D2R closed on GLaDOS. Filter installed 07:46 (six runeword base steps; backup backups/filter-20261219-074636).
 
 ## 2026-12-18 23:09: filter regenerated with all six runeword base steps (rw_targets_active 6): Hunter's Bow, Gnarled Staff, War Scepter, Targe, Bone Wand, Kriss; INSTALL PENDING (D2R closed on both machines)
 
