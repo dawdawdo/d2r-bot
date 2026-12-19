@@ -1,3 +1,5 @@
+## 2026-12-19 09:58: LK restarted (Stephen done; saves quiet since 09:56); filter installed (Rondaches in, Flail out; backup backups/filter-20261219-095731); run 1 ok
+
 ## 2026-12-19 08:19: filter regenerated: Rondache bases added (Smoked 2nd Spirit), Flail removed; INSTALL PENDING (Stephen on Singularity). Pre-existing test failures: test_runeword_bases_shown_after_hide_all_gear, test_capped_essences_are_hidden_and_nothing_shows_them (ceh added 12-15, test expects tes only), test_no_stairs_label_even_near_the_mark_still_fails
 
 ## 2026-12-19 07:45: stopped for Stephen (LK from 12-18 17:14, 143/146 ok); D2R closed on GLaDOS. Filter installed 07:46 (six runeword base steps; backup backups/filter-20261219-074636).
