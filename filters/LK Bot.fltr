@@ -451,6 +451,9 @@
                 "ci3",
                 "crs",
                 "fla",
+                "pa2",
+                "pa7",
+                "pac",
                 "utp"
             ]
         },
@@ -469,6 +472,9 @@
                 "ci3",
                 "crs",
                 "fla",
+                "pa2",
+                "pa7",
+                "pac",
                 "utp"
             ]
         },
@@ -482,7 +488,10 @@
             ],
             "equipmentItemCode": [
                 "7tw",
-                "ci3"
+                "ci3",
+                "pa2",
+                "pa7",
+                "pac"
             ]
         },
         {
@@ -495,7 +504,10 @@
             ],
             "equipmentItemCode": [
                 "7tw",
-                "ci3"
+                "ci3",
+                "pa2",
+                "pa7",
+                "pac"
             ]
         },
         {
@@ -511,7 +523,6 @@
                 "cst",
                 "hbw",
                 "kri",
-                "pa1",
                 "wsp"
             ]
         },
@@ -528,7 +539,6 @@
                 "cst",
                 "hbw",
                 "kri",
-                "pa1",
                 "wsp"
             ]
         },

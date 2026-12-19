@@ -62,6 +62,11 @@ RUNEWORD_BASES = {
     # 2026-12-14 Stephen: Flail back on for a second Heart of the Oak (Damon; the stash one is Smoked's). Needs 4 os
     # (Flail max 5); the filter can't see the count. Requirements 41 Str / 35 Dex.
     "fla": "Flail",
+    # 2026-12-19 Stephen: "add a rondache base to the filter - I want to make him a 2nd spirit" (Smoked: Spirit is
+    # Tal Thul Ort Amn, 4 os; every Paladin shield can roll 4). All three tiers; the Targe already shows (Chronicle queue).
+    "pa2": "Rondache",
+    "pa7": "Akaran Rondache",
+    "pac": "Sacred Rondache",
 }
 # 2026-11-30 off (Stephen: "remove any bases ... that I don't need to search for anymore"; the Chronicle queue's
 # next base is the Hunter's Bow): Monarch (added back 11-25 for a 35 % FCR Spirit: Blizzaga has one now), Grim Scythe +
@@ -69,7 +74,7 @@ RUNEWORD_BASES = {
 # 5-socket one is in the stash for Smoked's swap; Ohm comes from 4 Gul).
 # Normal quality shows for all of them. Stephen wants these for socketing, and the cube's recipe doesn't take
 # superiors. Diadems are the exception: they're for Charsi's imbue, which does.
-SUPERIOR_BASES = {"ci3", "7tw"}
+SUPERIOR_BASES = {"ci3", "7tw", "pa2", "pa7", "pac"}
 
 RULE_UNIQUES = "Show Chronicle missing uniques"
 RULE_SETS = "Show Chronicle missing sets"
